@@ -6,7 +6,7 @@ import { Checked, FieldMarks, fieldErrorsOf, focusFirstProblem } from '../compon
 import { signInProblems } from '../lib/formChecks/peopleChecks'
 import type { FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { Shield, ClipboardList, Truck, CreditCard, Package, Eye, EyeOff, LogIn } from 'lucide-react'
+import { Shield, ClipboardList, Truck, CreditCard, Package, Eye, EyeOff, LogIn, KeyRound } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase } from '../lib/supabase'
 import { signupStatusMessage } from '../lib/ownerSignup'
@@ -18,13 +18,20 @@ const FEATURES = [
   { icon: Package, title: 'Inventory Tracking', desc: 'Equipment stock & serial numbers' },
 ]
 
-export default function Login() {
+type LoginProps = {
+  /** Offer single sign-on (the server has it configured). */
+  singleSignOn?: boolean
+  /** Why a single sign-on attempt did not finish, if one just failed. */
+  notice?: string
+}
+
+export default function Login({ singleSignOn = false, notice = '' }: LoginProps) {
   const { signIn } = useAuth()
   const router = useRouter()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(notice)
   const [busy, setBusy] = useState(false)
   const [marks, setMarks] = useState<Record<string, string>>({})
 
@@ -141,6 +148,22 @@ export default function Login() {
                 <LogIn size={16} /> {busy ? 'Signing in…' : 'Sign In'}
               </button>
             </FieldMarks></form>
+            {singleSignOn && (
+              <>
+                <div className="flex items-center gap-3 my-4 text-xs text-slate-400" aria-hidden="true">
+                  <span className="h-px flex-1 bg-slate-200" />or<span className="h-px flex-1 bg-slate-200" />
+                </div>
+                {/* A plain GET to the server route: no prefetch, works before hydration. */}
+                <form method="get" action="/auth/house/start" noValidate>
+                  <button
+                    type="submit"
+                    className="w-full bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg py-2.5 text-sm font-medium flex items-center justify-center gap-2"
+                  >
+                    <KeyRound size={16} /> Single sign-on
+                  </button>
+                </form>
+              </>
+            )}
           </div>
           <p className="text-center text-sm text-slate-500 mt-4">New business? <Link href="/owner-signup" className="font-medium text-blue-700 hover:underline">Sign up</Link></p>
           <p className="text-center text-xs text-slate-400 mt-2">Staff sign-in</p>

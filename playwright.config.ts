@@ -47,6 +47,9 @@ export default defineConfig({
         // E2E runs never read a developer's or CI's live Supabase project.
         NEXT_PUBLIC_SUPABASE_URL: placeholderSupabaseUrl,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholderSupabaseKey,
+        // No service-role key, whatever the developer's shell or .env.local holds:
+        // staff single sign-on stays off (tests/e2e/single-sign-on-off.spec.ts).
+        SUPABASE_SERVICE_ROLE_KEY: '',
       },
     },
   ],
