@@ -71,3 +71,40 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export function uuidOrNull(value: string | null | undefined): string | null {
   return value && UUID.test(value) ? value.toLowerCase() : null
 }
+
+/** How the agreement page lays the stored text out. Only line breaks are added; the words never change. */
+export type AgreementBlock =
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'list'; intro: string; items: string[] }
+
+// No lookbehind: older Safari can't parse it, and checkout loads this file.
+const SENTENCE_END = /([.!?])\s+(?=[A-Z])/g
+const MARK = '\u0000'
+const CLAUSE_BREAK = /;\s+/
+const MIN_LIST_ITEMS = 3
+
+const firstWord = (value: string) => value.match(/^[a-z]+/i)?.[0] ?? null
+
+/** "X agrees that A; that B; that C." becomes the intro "X agrees" and the items "that A;", "that B;", "that C.". */
+function sentenceBlock(sentence: string): AgreementBlock {
+  const paragraph: AgreementBlock = { kind: 'paragraph', text: sentence }
+  const clauses = sentence.split(CLAUSE_BREAK)
+  if (clauses.length < MIN_LIST_ITEMS) return paragraph
+  const word = firstWord(clauses[1])
+  if (!word || !clauses.slice(1).every((c) => firstWord(c) === word)) return paragraph
+  const at = clauses[0].indexOf(` ${word} `)
+  if (at <= 0) return paragraph
+  const items = [clauses[0].slice(at + 1), ...clauses.slice(1)].map((c, i, all) => (i < all.length - 1 ? `${c};` : c))
+  return { kind: 'list', intro: clauses[0].slice(0, at), items }
+}
+
+const rejoinBlocks = (blocks: AgreementBlock[]) =>
+  blocks.map((b) => (b.kind === 'list' ? [b.intro, ...b.items].join(' ') : b.text)).join(' ')
+
+/** The agreement as readable blocks; falls back to one paragraph if the layout would alter a single character. */
+export function agreementBlocks(text: string | null | undefined): AgreementBlock[] {
+  const clean = text?.trim()
+  if (!clean) return []
+  const blocks = clean.replace(SENTENCE_END, `$1${MARK}`).split(MARK).map(sentenceBlock)
+  return rejoinBlocks(blocks) === clean ? blocks : [{ kind: 'paragraph', text: clean }]
+}
