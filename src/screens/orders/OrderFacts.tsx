@@ -13,7 +13,7 @@ import type { SettablePaymentState, usePaymentState } from './usePaymentState'
 type Payment = ReturnType<typeof usePaymentState>
 
 const PAID_LABEL: Record<SettablePaymentState, string> = {
-  not_paid: 'Not paid', paid_online: 'Paid online', paid_in_store: 'Paid in store', paid_on_delivery: 'Paid delivery person',
+  not_paid: 'Not paid', paid_online: 'Paid online', paid_in_store: 'Paid in store',
 }
 
 /** The card's side column: who the order is for, where it goes, and whether it's paid, on every tab. */
@@ -39,7 +39,7 @@ export default function OrderFacts({ o, payment, backofficeLinks }: { o: OrderDe
   )
 }
 
-/** The store takes every payment that isn't online, in person or by phone (129); "delivery person" stays only on old orders. */
+/** The store takes every payment that isn't online, in person or by phone (129, 157). */
 function PaymentStateSetting({ payment }: { payment: Payment }) {
   if (payment.stored === 'refunded') return <span>{paymentStateLabel(payment.stored)}</span>
   return (
@@ -53,7 +53,6 @@ function PaymentStateSetting({ payment }: { payment: Payment }) {
       <option value="not_paid">Not Paid</option>
       <option value="paid_online">Paid Online</option>
       <option value="paid_in_store">Paid In Store</option>
-      {payment.stored === 'paid_on_delivery' && <option value="paid_on_delivery">Paid Delivery Person</option>}
     </select>
   )
 }

@@ -20,7 +20,6 @@ export function SourceBadge({ source }: { source: string | null }) {
 const PAY_TONE: Record<string, Tone> = {
   paid_online: 'green',
   paid_in_store: 'green',
-  paid_on_delivery: 'green',
   not_paid: 'yellow',
   refunded: 'gray',
 }

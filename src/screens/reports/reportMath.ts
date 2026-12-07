@@ -89,7 +89,7 @@ export const KIND_LABEL: Record<string, string> = {
 }
 
 export const METHOD_LABEL: Record<string, string> = {
-  online_card: 'Card online', in_store: 'In store', on_delivery: 'Delivery person',
+  online_card: 'Card online', in_store: 'In store', on_delivery: 'In store',
   recorded_offline: 'Recorded in Billing', online_refund: 'Card refund', staff: 'Staff',
 }
 
