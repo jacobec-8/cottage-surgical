@@ -26,7 +26,7 @@ CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA extensions;
 -- A plain PostgreSQL, such as the test clusters, provides stand-ins instead.
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'http') THEN
-    CREATE EXTENSION IF NOT EXISTS http WITH SCHEMA public;
+    CREATE EXTENSION IF NOT EXISTS http WITH SCHEMA extensions;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'pg_cron') THEN
     CREATE EXTENSION IF NOT EXISTS pg_cron;
