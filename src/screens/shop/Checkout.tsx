@@ -26,6 +26,7 @@ import { logSaveFailure } from '../../lib/saveFailureLog'
 import { shopPrice } from '../../lib/shopPrice'
 import { outOfStockMessage } from '../../lib/stockMessage'
 import CheckoutSummary from './CheckoutSummary'
+import { agreementPageHref } from '../../lib/rentalAgreement'
 
 // One key per create in this checkout, kept in the tab so a reload after a lost
 // reply reuses it: the repeat returns the first order, never a second one (migration 118).
@@ -42,6 +43,8 @@ export default function Checkout() {
   const router = useRouter()
   const cancelledRef = orderRef(useSearchParams().get('cancelled'))
   const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>('in_store')
+  // A cart with a rental needs the rental agreement ticked (159).
+  const [agreed, setAgreed] = useState(false)
   const [fulfillment, setFulfillment] = useState<Fulfillment>('delivery')
   const [pickupLocationId, setPickupLocationId] = useState('')
   const [form, setForm] = useState({ full_name: '', phone: '', email: '', line1: '', city: '', state: 'NY', zip: '', notes: '' })
@@ -143,7 +146,7 @@ export default function Checkout() {
     e.preventDefault()
     if (submittingRef.current || unsettled) return
     // The form's own checks first: a flagged field turns red, gets the cursor, and nothing is sent.
-    const found = checkoutProblems(form, fulfillment, Boolean(selectedPickupLocation))
+    const found = checkoutProblems(form, fulfillment, Boolean(selectedPickupLocation), { needed: rentItems.length > 0, accepted: agreed })
     setMarks(fieldErrorsOf(found))
     const requestId = newRequestId()
     if (found.length) {
@@ -180,6 +183,7 @@ export default function Checkout() {
         pickup_location_id: fulfillment === 'pickup' ? pickupLocationId : null,
         delivery_zip: deliveryZip,
         payment_method: payment,
+        agreement_accepted: rentItems.length > 0 && agreed,
       }
       const flow = checkoutFlow(rentItems.length, buyItems.length, payment)
 
@@ -416,6 +420,18 @@ export default function Checkout() {
                   </fieldset>
                 ) : rentItems.length > 0 && (
                   <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">Your cart includes a purchase, so everything is paid online together: the first month’s rental and the purchase.</p>
+                )}
+                {rentItems.length > 0 && (
+                  <div className="flex items-start gap-2.5 text-sm font-semibold text-navy">
+                    <Checked name="agreement" message={false}>
+                      <input id="checkout-agreement" type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-navy aria-[invalid=true]:outline aria-[invalid=true]:outline-2 aria-[invalid=true]:outline-offset-2 aria-[invalid=true]:outline-red-600" />
+                    </Checked>
+                    <span>
+                      <label htmlFor="checkout-agreement">I have read and agree to the</label>{' '}
+                      <Link href={agreementPageHref(fulfillment === 'pickup' ? pickupLocationId : null)} target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-terracotta">rental agreement</Link>.
+                    </span>
+                  </div>
                 )}
                 {priceNotice && <div role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Price updated — {priceNotice}</div>}
                 {problem && !error && <div role="alert" className="text-sm text-red-600">{problem}</div>}

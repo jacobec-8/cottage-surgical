@@ -80,7 +80,8 @@ INSERT INTO public.equipment_units (item_id, asset_tag, location_id) VALUES
 \set buy 'c7000000-0000-0000-0000-000000000002'
 \set customer '{"full_name": "Pat Buyer", "phone": "5165550100", "email": "pat@example.invalid"}'
 \set address '{"line1": "2 Oak St", "city": "Melville", "state": "NY", "zip": "11747"}'
-\set fulfill '{"method": "delivery", "pickup_location_id": null, "delivery_zip": "11747", "payment_method": "online"}'
+\set fulfill '{"method": "delivery", "pickup_location_id": null, "delivery_zip": "11747", "payment_method": "online", "agreement_accepted": true}'
+\set unticked '{"method": "delivery", "pickup_location_id": null, "delivery_zip": "11747", "payment_method": "online"}'
 \set base 'https://www.cottagesurgical.com'
 \set one_each '[{"item_id": "c7000000-0000-0000-0000-000000000001", "quantity": 1}]'
 \set one_buy '[{"item_id": "c7000000-0000-0000-0000-000000000002", "quantity": 1}]'
@@ -120,6 +121,17 @@ SELECT test_assert((:'r'::jsonb->>'ok')::boolean AND :'url' LIKE 'https://stripe
 SELECT test_assert((SELECT order_type FROM rental_orders WHERE id = :'ro') = 'rental' AND (SELECT order_type FROM rental_orders WHERE id = :'po') = 'purchase',
   'it makes a rental order and a purchase order');
 SELECT test_assert(:'r'::jsonb->'order_ids' = jsonb_build_array(:'ro', :'po'), 'the reply names both orders');
+SELECT test_assert((SELECT accepted_via = 'website' AND accepted_name = 'Pat Buyer' AND agreement_text = rental_agreement_body() AND accepted_at IS NOT NULL
+                      FROM rental_agreements WHERE order_id = :'ro')
+  AND NOT EXISTS (SELECT 1 FROM rental_agreements WHERE order_id = :'po'),
+  'the rental is saved with the agreement accepted on the website; the purchase needs none (159)');
+SET ROLE anon;
+SELECT create_stripe_cart_checkout_once(gen_random_uuid(), :'one_each', :'one_buy', :'customer', :'address', NULL, :'base', :'unticked') AS unticked_cart,
+       create_stripe_rental_checkout_once(gen_random_uuid(), :'one_each', :'customer', :'address', NULL, :'base', :'unticked') AS unticked_rent \gset
+RESET ROLE;
+SELECT test_assert(:'unticked_cart'::jsonb->>'reason' = 'agreement_required' AND :'unticked_rent'::jsonb->>'reason' = 'agreement_required'
+  AND test_calls('POST %/checkout/sessions') = 1,
+  'a cart with a rental is refused until the agreement is ticked, before Stripe is called (159)');
 SELECT test_assert((SELECT count(DISTINCT location_id) = 1 AND bool_and(location_id = :'loc') AND count(DISTINCT stripe_session_id) = 1 AND bool_and(stripe_session_id IS NOT NULL)
                       FROM rental_orders WHERE id IN (:'ro', :'po')), 'both come from one pharmacy and share one session');
 SELECT test_assert((SELECT bool_and(status = 'pending_payment' AND payment_status = 'unpaid' AND payment_preference = 'online' AND special_notes = 'Ring the bell')
@@ -322,7 +334,7 @@ SELECT create_stripe_cart_checkout_once(gen_random_uuid(), '[]', '[]', :'custome
        create_stripe_cart_checkout_once(gen_random_uuid(), :'one_each', :'one_buy', '{"full_name": "No Mail", "email": "nope"}', :'address', NULL, :'base', :'fulfill') AS bad_mail,
        create_stripe_cart_checkout_once(gen_random_uuid(), '[{"item_id": "c7000000-0000-0000-0000-000000000001", "quantity": 3}]', :'one_buy', :'customer', :'address', NULL, :'base', :'fulfill') AS too_many,
        create_stripe_cart_checkout_once(gen_random_uuid(), :'one_each', :'one_buy', :'customer', '{"line1": "9 Far Rd", "city": "Far", "state": "NY", "zip": "11999"}', NULL, :'base',
-         '{"method": "delivery", "delivery_zip": "11999", "payment_method": "online"}') AS far,
+         '{"method": "delivery", "delivery_zip": "11999", "payment_method": "online", "agreement_accepted": true}') AS far,
        create_stripe_cart_checkout_once(gen_random_uuid(), :'one_each', :'one_buy', :'customer', :'address', NULL, 'https://evil.example', :'fulfill') AS evil \gset
 RESET ROLE;
 SELECT test_assert(:'empty'::jsonb->>'reason' = 'no_items', 'an empty cart is refused');
@@ -372,7 +384,7 @@ SELECT test_assert((:'c'::jsonb->>'refunded')::boolean AND (test_last('POST %/re
 -- ── Nobody pays the delivery person (129) ─────────────────────────────────
 SET ROLE anon;
 SELECT submit_rental_request_once(gen_random_uuid(), 'rental', :'one_each', :'customer', :'address', NULL,
-  '{"method": "delivery", "delivery_zip": "11747", "payment_method": "in_store"}') AS r \gset
+  '{"method": "delivery", "delivery_zip": "11747", "payment_method": "in_store", "agreement_accepted": true}') AS r \gset
 RESET ROLE;
 SELECT test_assert((:'r'::jsonb->>'ok')::boolean AND (SELECT status = 'requested' AND payment_preference = 'in_store' AND fulfillment_method = 'delivery' FROM rental_orders WHERE id = (:'r'::jsonb->>'order_id')::uuid),
   'an unpaid delivery request is paid to the store');
@@ -383,7 +395,7 @@ SELECT test_assert(EXISTS (SELECT 1 FROM customer_email_outbox WHERE order_id = 
   'the request mail says we will call to take payment, never the delivery person');
 SET ROLE anon;
 SELECT submit_rental_request_once(gen_random_uuid(), 'rental', :'one_each', :'customer', :'address', NULL,
-  '{"method": "delivery", "delivery_zip": "11747", "payment_method": "on_delivery"}') AS r \gset
+  '{"method": "delivery", "delivery_zip": "11747", "payment_method": "on_delivery", "agreement_accepted": true}') AS r \gset
 RESET ROLE;
 SELECT test_assert((:'r'::jsonb->>'ok')::boolean AND (SELECT payment_preference = 'in_store' FROM rental_orders WHERE id = (:'r'::jsonb->>'order_id')::uuid),
   'a page loaded before 129 still sends its request, and the store collects');

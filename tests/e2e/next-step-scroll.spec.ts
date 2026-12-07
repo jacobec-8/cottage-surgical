@@ -63,6 +63,7 @@ test('a sent request opens at the top, not on the footer', async ({ page }) => {
   await page.getByPlaceholder('Full name').fill('Scroll Customer')
   await page.getByPlaceholder('Phone').fill('5165550100')
   await page.getByPlaceholder('Email').fill('scroll@example.com')
+  await page.getByRole('checkbox', { name: /I have read and agree/ }).check()
   await page.getByRole('button', { name: 'Submit Request' }).click()
 
   await expect(page.getByRole('heading', { name: 'Request received: #4330' })).toBeInViewport({ ratio: 1 })

@@ -484,7 +484,13 @@ SELECT test_assert((submit_rental_request_once(gen_random_uuid(), 'rental',
     '[{"item_id":"a7000000-0000-0000-0000-00000000000a","quantity":1}]',
     '{"full_name":"Web Customer","phone":"5550100","email":"web@example.invalid"}',
     '{"line1":"1 Web St","city":"Woodbury","state":"NY","zip":"11797"}', NULL,
-    '{"method":"pickup","pickup_location_id":"a1000000-0000-0000-0000-0000000000a1"}'))->>'ok' = 'true',
+    '{"method":"pickup","pickup_location_id":"a1000000-0000-0000-0000-0000000000a1"}'))->>'reason' = 'agreement_required',
+  'the public can''t place a rental without accepting the rental agreement (159)');
+SELECT test_assert((submit_rental_request_once(gen_random_uuid(), 'rental',
+    '[{"item_id":"a7000000-0000-0000-0000-00000000000a","quantity":1}]',
+    '{"full_name":"Web Customer","phone":"5550100","email":"web@example.invalid"}',
+    '{"line1":"1 Web St","city":"Woodbury","state":"NY","zip":"11797"}', NULL,
+    '{"method":"pickup","pickup_location_id":"a1000000-0000-0000-0000-0000000000a1","agreement_accepted":true}'))->>'ok' = 'true',
   'the public still places a request through the function');
 RESET ROLE;
 SELECT test_assert((SELECT count(*) = 1 FROM rental_orders o JOIN customers c ON c.id = o.customer_id
@@ -961,6 +967,8 @@ RESET ROLE;
 SELECT test_as('');
 UPDATE deliveries SET address_line1 = '1 Main St', address_city = 'Woodbury' WHERE id = 'a6000000-0000-0000-0000-0000000000a1';
 UPDATE rental_orders SET payment_status = 'paid' WHERE id = 'a5000000-0000-0000-0000-0000000000a1';  -- equipment leaves only on a paid order (140)
+UPDATE rental_agreements SET accepted_at = now(), accepted_via = 'website', agreement_text = rental_agreement_body()
+ WHERE order_id = 'a5000000-0000-0000-0000-0000000000a1';  -- and an accepted rental agreement (159)
 SELECT test_as('a2000000-0000-0000-0000-000000000004'); SET ROLE authenticated;
 CREATE TEMP TABLE sec_drive AS SELECT start_delivery('a6000000-0000-0000-0000-0000000000a1') AS r;
 RESET ROLE;
@@ -1018,6 +1026,9 @@ SELECT test_assert((SELECT notes = 'all open' FROM customers WHERE id = 'a400000
 -- ── Equipment leaves only on a paid order (140) ─────────────────────────────
 SELECT test_as('');
 INSERT INTO rental_orders (id, customer_id, location_id, status, source, payment_status) VALUES ('a5000000-0000-0000-0000-0000000000f1', 'a4000000-0000-0000-0000-0000000000a1', 'a1000000-0000-0000-0000-0000000000a1', 'open', 'staff', 'unpaid');
+-- Only payment is under test here: the rental agreement is accepted (159 has its own tests).
+UPDATE rental_agreements SET accepted_at = now(), accepted_via = 'website', agreement_text = rental_agreement_body()
+ WHERE order_id = 'a5000000-0000-0000-0000-0000000000f1';
 INSERT INTO deliveries (id, order_id, leg_type, requires_driver, status, location_id, address_line1, address_city, scheduled_date) VALUES
  ('a6000000-0000-0000-0000-0000000000f1', 'a5000000-0000-0000-0000-0000000000f1', 'delivery', true, 'pending', 'a1000000-0000-0000-0000-0000000000a1', '1 Main St', 'Woodbury', CURRENT_DATE + 2),
  ('a6000000-0000-0000-0000-0000000000f2', 'a5000000-0000-0000-0000-0000000000f1', 'pickup', false, 'pending', 'a1000000-0000-0000-0000-0000000000a1', '1 Store St', 'Woodbury', NULL),
@@ -1118,6 +1129,9 @@ SELECT test_as('');
 INSERT INTO rental_orders (id, customer_id, location_id, status, source, order_type, fulfillment_method, payment_status, payment_preference, address_line1, address_city, address_state, address_zip)
 VALUES ('a5000000-0000-0000-0000-0000000000f9', 'a4000000-0000-0000-0000-0000000000a1', 'a1000000-0000-0000-0000-0000000000a1', 'requested', 'storefront', 'rental', 'delivery', 'unpaid', 'in_store', '1 Main St', 'Woodbury', 'NY', '11797');
 INSERT INTO rental_line_items (order_id, equipment_item_id, line_type, quantity, monthly_rate, is_active) VALUES ('a5000000-0000-0000-0000-0000000000f9', 'a7000000-0000-0000-0000-0000000000e1', 'rental', 1, 99, false);
+-- A website request arrives with the rental agreement accepted at checkout (159).
+UPDATE rental_agreements SET accepted_at = now(), accepted_via = 'website', agreement_text = rental_agreement_body()
+ WHERE order_id = 'a5000000-0000-0000-0000-0000000000f9';
 UPDATE equipment_location_inventory SET quantity_on_hand = 5 WHERE equipment_item_id = 'a7000000-0000-0000-0000-0000000000e1' AND location_id = 'a1000000-0000-0000-0000-0000000000a1';
 SELECT test_as('a2000000-0000-0000-0000-000000000003'); SET ROLE authenticated;
 CREATE TEMP TABLE flow_pay AS SELECT set_order_payment_state('a5000000-0000-0000-0000-0000000000f9', 'paid_in_store', 99, NULL) AS r;

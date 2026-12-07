@@ -1,5 +1,6 @@
 \set ON_ERROR_STOP on
 -- Run after customer-email-access.sql in the disposable database only.
+-- Staff-made rentals also get the rental agreement email (159); the counts below are about the order emails.
 INSERT INTO equipment_items(id,name,is_serialized,business_id,pickup_rental_price,delivery_rental_price,is_purchasable) VALUES
  ('40000000-0000-0000-0000-000000000001','Chair <safe> & lift',true,'90000000-0000-0000-0000-000000000001',140,140,false);
 INSERT INTO equipment_units(id,item_id,asset_tag,status,location_id) VALUES
@@ -7,12 +8,12 @@ INSERT INTO equipment_units(id,item_id,asset_tag,status,location_id) VALUES
 BEGIN;
 INSERT INTO rental_orders(id,customer_id,location_id,status,source) VALUES
  ('30000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','open','staff');
-SELECT test_assert(NOT EXISTS(SELECT 1 FROM customer_email_outbox WHERE order_id='30000000-0000-0000-0000-000000000003'),'no premature staff email');
+SELECT test_assert(NOT EXISTS(SELECT 1 FROM customer_email_outbox WHERE order_id='30000000-0000-0000-0000-000000000003' AND event_key NOT LIKE 'rental_agreement%'),'no premature staff email');
 INSERT INTO rental_line_items(order_id,equipment_item_id,equipment_unit_id,line_type,quantity,monthly_rate) VALUES
  ('30000000-0000-0000-0000-000000000003','40000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','rental',1,140);
 UPDATE rental_orders SET monthly_rate=140 WHERE id='30000000-0000-0000-0000-000000000003';
 COMMIT;
-SELECT test_assert((SELECT count(*)=1 AND bool_and(text_body LIKE '%Chair <safe> & lift x 1%' AND text_body LIKE '%$140.00%' AND text_body NOT LIKE '%being prepared%' AND html_body LIKE '%Chair &lt;safe&gt; &amp; lift%' AND text_body LIKE '%equipment is reserved%') FROM customer_email_outbox WHERE order_id='30000000-0000-0000-0000-000000000003'),'committed confirmation has complete final equipment, rate and escaped HTML');
+SELECT test_assert((SELECT count(*)=1 AND bool_and(text_body LIKE '%Chair <safe> & lift x 1%' AND text_body LIKE '%$140.00%' AND text_body NOT LIKE '%being prepared%' AND html_body LIKE '%Chair &lt;safe&gt; &amp; lift%' AND text_body LIKE '%equipment is reserved%') FROM customer_email_outbox WHERE order_id='30000000-0000-0000-0000-000000000003' AND event_key NOT LIKE 'rental_agreement%'),'committed confirmation has complete final equipment, rate and escaped HTML');
 BEGIN;
 INSERT INTO rental_orders(id,customer_id,location_id,status,source) VALUES
  ('30000000-0000-0000-0000-000000000004','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','scheduled','staff');
@@ -20,16 +21,16 @@ INSERT INTO rental_line_items(order_id,equipment_item_id,line_type,quantity,mont
  ('30000000-0000-0000-0000-000000000004','40000000-0000-0000-0000-000000000001','rental',2,125,false);
 UPDATE rental_orders SET monthly_rate=250 WHERE id='30000000-0000-0000-0000-000000000004';
 COMMIT;
-SELECT test_assert((SELECT count(*)=1 AND bool_and(text_body LIKE '%x 2%' AND text_body LIKE '%$250.00%' AND text_body LIKE '%completing equipment allocation%' AND text_body NOT LIKE '%equipment is reserved%') FROM customer_email_outbox WHERE order_id='30000000-0000-0000-0000-000000000004'),'scheduled unallocated staff order gets truthful confirmation');
+SELECT test_assert((SELECT count(*)=1 AND bool_and(text_body LIKE '%x 2%' AND text_body LIKE '%$250.00%' AND text_body LIKE '%completing equipment allocation%' AND text_body NOT LIKE '%equipment is reserved%') FROM customer_email_outbox WHERE order_id='30000000-0000-0000-0000-000000000004' AND event_key NOT LIKE 'rental_agreement%'),'scheduled unallocated staff order gets truthful confirmation');
 BEGIN;
 INSERT INTO rental_orders(id,customer_id,location_id,status,source) VALUES
  ('30000000-0000-0000-0000-000000000005','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','open','staff');
 ROLLBACK;
-SELECT test_assert(NOT EXISTS(SELECT 1 FROM customer_email_outbox WHERE order_id='30000000-0000-0000-0000-000000000005'),'rollback sends no confirmation');
+SELECT test_assert(NOT EXISTS(SELECT 1 FROM customer_email_outbox WHERE order_id='30000000-0000-0000-0000-000000000005' AND event_key NOT LIKE 'rental_agreement%'),'rollback sends no confirmation');
 -- Storefront initial receipt refresh remains intact.
 INSERT INTO rental_line_items(order_id,equipment_item_id,line_type,quantity) VALUES
  ('30000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','rental',3);
-SELECT test_assert((SELECT text_body LIKE '%Chair <safe> & lift x 3%' FROM customer_email_outbox WHERE order_id='30000000-0000-0000-0000-000000000001'),'storefront details refresh preserved');
+SELECT test_assert((SELECT text_body LIKE '%Chair <safe> & lift x 3%' FROM customer_email_outbox WHERE order_id='30000000-0000-0000-0000-000000000001' AND event_key NOT LIKE 'rental_agreement%'),'storefront details refresh preserved');
 -- Corrected appointments, no-op saves, and correction back to original address.
 INSERT INTO deliveries(id,order_id,leg_type,status,scheduled_date,address_line1,location_id) VALUES
  ('60000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000003','pickup','scheduled',current_date+3,'Old address','10000000-0000-0000-0000-000000000001');

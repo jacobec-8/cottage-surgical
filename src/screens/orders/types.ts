@@ -1,4 +1,5 @@
 /** Shapes returned by the Orders list + detail queries (Supabase joins). */
+import type { RentalAgreementState } from '../../lib/rentalAgreement'
 
 export type OrderCustomer = {
   id?: string
@@ -106,6 +107,8 @@ export type OrderDetail = Order & {
   closed_by_profile: { full_name: string | null; email: string | null } | null
   recurring_charges: RecurringCharge[]
   deposits: Deposit[]
+  /** Rentals only (159); an object, or a one-row list from older API versions. */
+  rental_agreement?: RentalAgreementState | RentalAgreementState[] | null
 }
 
 const LINE_SELECT =
@@ -136,7 +139,8 @@ export const ORDER_DETAIL_SELECT =
   'customer:customers(id,full_name,phone,email),' +
   `${LINE_SELECT},${DELIVERY_DETAIL_SELECT},` +
   'recurring_charges(id,amount,status,billing_start,billing_end,next_due_date,last_billed_on),' +
-  'deposits(id,amount,status,held_at)'
+  'deposits(id,amount,status,held_at),' +
+  'rental_agreement:rental_agreements(required,accepted_at,accepted_name,accepted_via,emailed_at,email_count)'
 
 /** Order statuses that may have a pickup queued from the Orders screen. */
 export const PICKUP_ELIGIBLE: ReadonlySet<string> = new Set(['active', 'overdue', 'delivered'])

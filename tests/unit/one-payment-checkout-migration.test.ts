@@ -22,8 +22,10 @@ function definitionIn(file: string, name: string): string {
 
 test('today’s single-type checkout functions are not touched', () => {
   const latest = latestFunctions()
-  for (const name of ['create_stripe_rental_checkout_once', 'create_stripe_checkout_once', 'submit_rental_request_once']) {
-    assert.equal(latest.get(name)?.file, '118_save_failures_and_keys.sql', name)
+  assert.equal(latest.get('create_stripe_checkout_once')?.file, '118_save_failures_and_keys.sql')
+  // 159 (rental agreement) rebuilt the two rental wrappers to refuse a rental without the tick.
+  for (const name of ['create_stripe_rental_checkout_once', 'submit_rental_request_once']) {
+    assert.equal(latest.get(name)?.file, '159_rental_agreement.sql', name)
   }
   assert.equal(latest.get('create_stripe_checkout_with_fulfillment')?.file, '122_one_owner_and_website_wall.sql')
   // 136 (prices once) rebuilt the rental checkout to charge the pharmacy's price only.
@@ -33,11 +35,11 @@ test('today’s single-type checkout functions are not touched', () => {
 
 test('128 rebuilds exactly the functions it says it does', () => {
   // queue_order_status_email was rebuilt again by 129 (nobody pays the delivery person),
-  // the cart create and quote by 136 (prices once), cancel and the Stripe syncs by 139 (section switches).
+  // the cart create and quote by 136 (prices once), cancel and the Stripe syncs by 139 (section switches),
+  // the cart wrapper by 159 (rental agreement).
   const rebuilt = [...latestFunctions()].filter(([, d]) => d.file === MIGRATION).map(([n]) => n).sort()
-  assert.deepEqual(rebuilt, [
-    '_settle_stripe_session', '_stripe_request', 'cancel_stripe_checkout', 'create_stripe_cart_checkout_once',
-  ])
+  assert.deepEqual(rebuilt, ['_settle_stripe_session', '_stripe_request', 'cancel_stripe_checkout'])
+  assert.equal(latestFunctions().get('create_stripe_cart_checkout_once')?.file, '159_rental_agreement.sql')
   for (const name of ['cancel_order', 'reconcile_pending_stripe_orders', 'verify_stripe_payment']) assert.equal(latestFunctions().get(name)?.file, '139_section_switches.sql', name)
   assert.equal(latestFunctions().get('queue_order_status_email')?.file, '129_store_collects_payment.sql')
   for (const name of ['create_stripe_cart_checkout', 'quote_storefront_cart']) assert.equal(latestFunctions().get(name)?.file, '136_prices_once.sql', name)

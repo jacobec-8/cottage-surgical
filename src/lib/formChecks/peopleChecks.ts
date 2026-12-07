@@ -1,6 +1,7 @@
 // Staff, login, location, rental, storefront and sign-in forms' own checks
 // (enterprise hardening). Field names match the inputs' name attributes.
 import { problems, rules, type FieldProblem } from '../fieldRules.ts'
+import { AGREEMENT_UNTICKED_MSG } from '../rentalAgreement.ts'
 import { parseZips } from '../businessOnboarding.ts'
 import { MIN_PASSWORD_LENGTH, storeLoginMessage, validUsername, type NewLoginDraft } from '../storeLogins.ts'
 
@@ -121,7 +122,10 @@ export function returnAddressProblems(a: { line1: string; city: string; zip: str
 type CheckoutFields = { full_name: string; email: string; line1: string; city: string; zip: string }
 
 /** The storefront checkout. Delivery needs an address; pickup needs a store. */
-export function checkoutProblems(form: CheckoutFields, fulfillment: 'pickup' | 'delivery', pickupChosen: boolean): FieldProblem[] {
+/** A cart with a rental needs the rental agreement ticked (159). */
+type AgreementTick = { needed: boolean; accepted: boolean }
+
+export function checkoutProblems(form: CheckoutFields, fulfillment: 'pickup' | 'delivery', pickupChosen: boolean, agreement: AgreementTick = { needed: false, accepted: false }): FieldProblem[] {
   const delivery = fulfillment === 'delivery'
   return problems(
     rules.required(form.full_name, 'full_name', 'Enter your full name.'),
@@ -130,6 +134,7 @@ export function checkoutProblems(form: CheckoutFields, fulfillment: 'pickup' | '
     delivery && rules.required(form.city, 'city', 'Enter the delivery city.'),
     delivery && rules.zip(form.zip, 'zip', 'Enter the delivery ZIP code.'),
     !delivery && !pickupChosen && { field: 'pickupLocation', message: 'Choose an available pickup location.' },
+    agreement.needed && !agreement.accepted && { field: 'agreement', message: AGREEMENT_UNTICKED_MSG },
   )
 }
 

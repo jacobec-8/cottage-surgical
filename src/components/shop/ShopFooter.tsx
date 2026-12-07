@@ -16,6 +16,7 @@ const INFO = [
   { label: 'How It Works', to: '/how-it-works' },
   { label: 'FAQ', to: '/faq' },
   { label: 'Return Policy', to: '/return-policy' },
+  { label: 'Rental Agreement', to: '/rental-agreement' },
   { label: 'Staff Portal', to: '/admin-login' },
 ]
 

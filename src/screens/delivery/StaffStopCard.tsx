@@ -16,6 +16,7 @@ import StopProgressView from './StopProgressView'
 import { businessToday, latestAttempt, stopTone } from './stopStatus'
 import { addressLabel, clickableCard, customerLabel, DetailsHint, lifecycleError, stopOpen, type OpenStop } from './cardParts'
 import { hasAddress, type Deliv, type DriverOption } from './types'
+import { agreementErrorMessage } from '../../lib/rentalAgreement'
 
 const SAVED_MESSAGE_MS = 4000
 
@@ -35,7 +36,8 @@ function useStaffCompletion(d: Deliv, onError: (message: string) => void, onStar
   // Completing flips billing and stock, so refresh the whole order workflow.
   const complete = (rpc: 'complete_delivery' | 'complete_store_pickup', args: Record<string, unknown>) => async () => {
     const { data, error } = await supabase.rpc(rpc, args)
-    if (error) throw error
+    // Nothing is handed over before the customer accepts the rental agreement (159).
+    if (error) throw new Error(agreementErrorMessage(error.message, true) ?? error.message)
     if (!data?.ok) throw new Error(lifecycleError(data))
   }
   const handlers = { onMutate: onStart, onSuccess: () => invalidateOrderWorkflow(qc), onError: (e: Error) => onError(e.message) }

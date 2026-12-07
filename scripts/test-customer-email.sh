@@ -68,6 +68,15 @@ if ! psql_checkout -f supabase/migrations/136_prices_once.sql > "$qa_cluster/che
 if ! psql_checkout -f supabase/migrations/139_section_switches.sql > "$qa_cluster/checkout-rerun.log" 2>&1; then cat "$qa_cluster/checkout-rerun.log"; exit 1; fi
 # 148 reworded the customer emails those functions write; re-running it keeps the latest wording.
 if ! psql_checkout -f supabase/migrations/148_location_wording.sql > "$qa_cluster/checkout-rerun.log" 2>&1; then cat "$qa_cluster/checkout-rerun.log"; exit 1; fi
+# 159 rebuilt the checkout wrappers (no rental without the agreement); re-running it restores the latest and proves it is safe twice.
+if ! psql_checkout -f supabase/migrations/159_rental_agreement.sql > "$qa_cluster/checkout-rerun.log" 2>&1; then cat "$qa_cluster/checkout-rerun.log"; exit 1; fi
 if ! psql_checkout -f tests/sql/one-payment-checkout.sql > "$qa_cluster/checkout.log" 2>&1; then cat "$qa_cluster/checkout.log"; exit 1; fi
 echo "PASS one-payment-checkout (a rental and a purchase on one Stripe session, fake HTTP)"
 
+
+# Every rental needs the customer to accept the rental agreement (159): its own database.
+"$qa_pg/createdb" -h "$qa_cluster/socket" -p 55451 agreement_tests
+psql_agreement() { "$qa_pg/psql" -X -h "$qa_cluster/socket" -p 55451 -d agreement_tests -v ON_ERROR_STOP=1 "$@"; }
+if ! psql_agreement -f "$qa_cluster/schema.sql" > "$qa_cluster/agreement-bootstrap.log" 2>&1; then cat "$qa_cluster/agreement-bootstrap.log"; exit 1; fi
+if ! psql_agreement -f tests/sql/rental-agreement.sql > "$qa_cluster/agreement.log" 2>&1; then cat "$qa_cluster/agreement.log"; exit 1; fi
+echo "PASS rental-agreement (no rental is handed over before the customer accepts)"
