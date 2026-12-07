@@ -18,7 +18,7 @@ import { confirmRequest } from './confirmRequest'
 import { agreementErrorMessage, agreementOf, agreementPending, driverLockMessage, handoverLockMessage } from '../../lib/rentalAgreement'
 
 type Payment = ReturnType<typeof usePaymentState>
-type StepProps = { o: OrderDetail; onMessage: (message: string) => void }
+type StepProps = { o: OrderDetail; onMessage: (message: string, tone?: 'error') => void }
 
 const BUTTON = 'inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50'
 
@@ -82,7 +82,7 @@ function useGetReady({ o, onMessage }: StepProps) {
   return useMutation({
     mutationFn: () => confirmRequest(o.id),
     onSuccess: () => invalidateOrderWorkflow(qc),
-    onError: (error) => onMessage((error as Error).message),
+    onError: (error) => onMessage((error as Error).message, 'error'),
   })
 }
 
@@ -147,7 +147,7 @@ function HandoverStep({ o, onMessage }: StepProps) {
       if (!data?.ok) throw new Error(lifecycleError(data))
     },
     onSuccess: () => { onMessage('Handed over.'); invalidateOrderWorkflow(qc) },
-    onError: (error) => onMessage(agreementErrorMessage((error as Error).message, true) ?? (error as Error).message),
+    onError: (error) => onMessage(agreementErrorMessage((error as Error).message, true) ?? (error as Error).message, 'error'),
   })
   const waiting = agreementPending(agreementOf(o.rental_agreement))
   return (

@@ -21,7 +21,7 @@ const REASONS: Record<string, string> = {
  * The order's payment state. Going from not paid to paid first asks staff
  * what they took (`confirming`); other changes save straight away.
  */
-export function usePaymentState(order: OrderDetail, onMessage: (message: string) => void) {
+export function usePaymentState(order: OrderDetail, onMessage: (message: string, tone?: 'error') => void) {
   const qc = useQueryClient()
   const stored = orderPaymentState(order.payment_status, order.payment_preference)
   const [value, setValue] = useState<OrderPaymentState>(stored)
@@ -47,7 +47,7 @@ export function usePaymentState(order: OrderDetail, onMessage: (message: string)
     onError: (error) => {
       setValue(stored)
       setConfirming(null)
-      onMessage((error as Error).message)
+      onMessage((error as Error).message, 'error')
     },
   })
 

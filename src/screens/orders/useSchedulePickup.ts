@@ -21,7 +21,7 @@ export function friendlyError(e: unknown): string {
 }
 
 /** Queues a pickup leg on the Delivery board for an out-on-rent order. */
-export function useSchedulePickup(onMessage: (msg: string) => void) {
+export function useSchedulePickup(onMessage: (message: string, tone?: 'error') => void) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ orderId, address }: ScheduleArgs) => {
@@ -44,6 +44,6 @@ export function useSchedulePickup(onMessage: (msg: string) => void) {
           : 'Pickup queued on Delivery — assign a driver and window there.',
       )
     },
-    onError: (e) => onMessage(friendlyError(e)),
+    onError: (e) => onMessage(friendlyError(e), 'error'),
   })
 }

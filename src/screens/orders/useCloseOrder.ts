@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { invalidateOrderWorkflow } from '../../lib/workflowKeys'
+import { dispatchErrorMessage } from '../../lib/dispatchErrors'
 
 export type CloseKind = 'cancel' | 'close_out'
 
@@ -23,13 +24,14 @@ const REASONS: Record<string, string> = {
 type Result = { ok: boolean; reason?: string; units_released?: number; bulk_released?: number; legs_cancelled?: number; refunded?: boolean; orders_cancelled?: number }
 
 /** Cancel (not delivered) or close out (equipment out) an order via the atomic RPCs (038). */
-export function useCloseOrder(onMessage: (msg: string) => void) {
+export function useCloseOrder(onMessage: (message: string, tone?: 'error') => void) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ kind, orderId, reason }: { kind: CloseKind; orderId: string; reason: string }) => {
       const fn = kind === 'cancel' ? 'cancel_order' : 'close_out_order'
       const { data, error } = await supabase.rpc(fn, { p_order_id: orderId, p_reason: reason })
-      if (error) throw new Error(`Couldn’t ${kind === 'cancel' ? 'cancel' : 'close out'} the order. Please try again.`)
+      // The database's own rule, in staff words, when one refused it; otherwise a retry.
+      if (error) throw new Error(dispatchErrorMessage(error, `Couldn’t ${kind === 'cancel' ? 'cancel' : 'close out'} the order. Please try again.`))
       const res = data as Result | null
       if (!res?.ok) throw new Error((res?.reason && REASONS[res.reason]) || 'Action failed.')
       return { kind, ...res }
@@ -48,6 +50,6 @@ export function useCloseOrder(onMessage: (msg: string) => void) {
           : `Order closed. ${r.units_released ?? 0} unit(s) returned to available inventory.${bulk} Billing ended.${deposit}`,
       )
     },
-    onError: (e) => onMessage((e as Error).message),
+    onError: (e) => onMessage((e as Error).message, 'error'),
   })
 }

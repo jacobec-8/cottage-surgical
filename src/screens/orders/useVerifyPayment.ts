@@ -11,7 +11,7 @@ const REASONS: Record<string, string> = {
 type Result = { ok: boolean; paid?: boolean; state?: string; reason?: string }
 
 /** Asks Stripe whether an unpaid checkout has since been paid. */
-export function useVerifyPayment(orderId: string, onMessage: (msg: string) => void) {
+export function useVerifyPayment(orderId: string, onMessage: (message: string, tone?: 'error') => void) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async () => {
@@ -27,6 +27,6 @@ export function useVerifyPayment(orderId: string, onMessage: (msg: string) => vo
       if (data.paid) onMessage('Paid — moved to Requests.')
       else onMessage(data.state ? `Still unpaid (${data.state}).` : 'Still unpaid at Stripe.')
     },
-    onError: (e) => onMessage((e as Error).message),
+    onError: (e) => onMessage((e as Error).message, 'error'),
   })
 }
