@@ -14,9 +14,10 @@ const REBUILT = [
 
 test('129 rebuilds exactly the functions it says it does', () => {
   // 136 (prices once) rebuilt submit_rental_request_with_fulfillment again; 139 (section switches) set_order_payment_state;
-  // 142 (branded emails) queue_customer_status_email.
+  // 142 (branded emails) queue_customer_status_email; 157 (no delivery person) enforce_delivery_online_payment.
   const rebuilt = [...latestFunctions()].filter(([, d]) => d.file === MIGRATION).map(([n]) => n).sort()
-  assert.deepEqual(rebuilt, REBUILT.filter((name) => !['submit_rental_request_with_fulfillment', 'set_order_payment_state', 'queue_customer_status_email'].includes(name)))
+  assert.deepEqual(rebuilt, REBUILT.filter((name) => !['submit_rental_request_with_fulfillment', 'set_order_payment_state', 'queue_customer_status_email', 'enforce_delivery_online_payment'].includes(name)))
+  assert.equal(latestFunctions().get('enforce_delivery_online_payment')?.file, '157_no_delivery_person.sql')
   assert.equal(latestFunctions().get('queue_customer_status_email')?.file, '142_branded_emails.sql')
   assert.equal(latestFunctions().get('submit_rental_request_with_fulfillment')?.file, '136_prices_once.sql')
   assert.equal(latestFunctions().get('set_order_payment_state')?.file, '139_section_switches.sql')
