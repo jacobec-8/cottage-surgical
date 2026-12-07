@@ -3,10 +3,12 @@
 -- * Website: a rental can't be sent from checkout until the customer ticks
 --   "I have read and agree to the rental agreement". The three checkout entry
 --   points refuse it (reason agreement_required) and the order is saved as
---   accepted on the website.
+--   accepted on the website. Only a signed-out call counts (the website has no
+--   login), so staff signed in can't pre-accept through those functions.
 -- * Rentals staff create: the customer gets an email with a private link and
 --   accepts there. Staff can't accept for them: the link is never shown to
 --   staff (not in rental_agreements, not in the email outbox they can read).
+--   The address each email went to is kept on the order for staff to see.
 -- * Until it's accepted, nobody signed in can give the delivery a driver or
 --   finish a counter pickup. Same place and shape as "paid before hand-over"
 --   (140). Return pickups and system work are not held.
@@ -48,6 +50,7 @@ CREATE TABLE IF NOT EXISTS public.rental_agreements (
   agreement_text text,
   agent_name text,
   emailed_at timestamptz,
+  emailed_to text,
   email_count integer NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT rental_agreements_accepted_complete CHECK (
@@ -57,7 +60,7 @@ CREATE TABLE IF NOT EXISTS public.rental_agreements (
 ALTER TABLE public.rental_agreements ENABLE ROW LEVEL SECURITY;
 -- Staff read everything but the private link; nobody writes except the functions below.
 REVOKE ALL ON public.rental_agreements FROM PUBLIC, anon, authenticated;
-GRANT SELECT (order_id, required, accepted_at, accepted_name, accepted_via, agreement_text, agent_name, emailed_at, email_count, created_at)
+GRANT SELECT (order_id, required, accepted_at, accepted_name, accepted_via, agreement_text, agent_name, emailed_at, emailed_to, email_count, created_at)
   ON public.rental_agreements TO authenticated;
 DROP POLICY IF EXISTS rental_agreements_read_with_order ON public.rental_agreements;
 -- Whoever can see the order can see its agreement (the order's own rules apply inside).
@@ -71,13 +74,15 @@ SELECT o.id, false FROM public.rental_orders o
    AND NOT EXISTS (SELECT 1 FROM public.rental_agreements a WHERE a.order_id = o.id);
 
 -- ── New rentals get their row; a website checkout saves it as accepted ────
+-- Only a signed-out checkout counts as the customer's tick: the website calls with
+-- no login, so staff calling the same functions while signed in can't pre-accept.
 CREATE OR REPLACE FUNCTION public.create_rental_agreement()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-DECLARE v_website boolean := current_setting('app.rental_agreement', true) = 'website';
+DECLARE v_website boolean := current_setting('app.rental_agreement', true) = 'website' AND auth.uid() IS NULL;
 BEGIN
   INSERT INTO public.rental_agreements (order_id, accepted_at, accepted_name, accepted_via, agreement_text, agent_name)
   SELECT NEW.id,
@@ -108,9 +113,11 @@ DECLARE
   c_message CONSTANT text := 'Before we hand over your equipment, please read and accept the rental agreement.';
   c_details CONSTANT text := '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;background:#f8fafc';
 BEGIN
+  -- Locked, so two quick resends number their emails one after the other.
   SELECT a.token, a.email_count, o.order_no INTO v_token, v_count, v_no
     FROM public.rental_agreements a JOIN public.rental_orders o ON o.id = a.order_id
-   WHERE a.order_id = p_order_id AND a.required AND a.accepted_at IS NULL;
+   WHERE a.order_id = p_order_id AND a.required AND a.accepted_at IS NULL
+   FOR UPDATE OF a;
   IF NOT FOUND THEN RETURN NULL; END IF;
   v_url := public.website_base_url() || '/agreement/' || v_token::text;
   v_id := public.queue_customer_status_email(p_order_id, 'rental_agreement_' || (v_count + 1),
@@ -122,7 +129,11 @@ BEGIN
            || c_details),
          text_body = replace(text_body, c_message, c_message || E'\n\nReview and accept: ' || v_url)
    WHERE id = v_id;
-  UPDATE public.rental_agreements SET emailed_at = now(), email_count = email_count + 1 WHERE order_id = p_order_id;
+  -- Keep the address it went to: staff see it on the card, and it stays if the customer's email changes.
+  UPDATE public.rental_agreements a
+     SET emailed_at = now(), email_count = a.email_count + 1,
+         emailed_to = (SELECT x.recipient FROM public.customer_email_outbox x WHERE x.id = v_id)
+   WHERE a.order_id = p_order_id;
   RETURN v_id;
 END;
 $function$;
@@ -162,10 +173,10 @@ CREATE OR REPLACE FUNCTION public.send_rental_agreement(p_order_id uuid)
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-DECLARE v_location uuid; v_required boolean; v_accepted timestamptz; v_email text;
+DECLARE v_location uuid; v_status text; v_required boolean; v_accepted timestamptz; v_email text;
 BEGIN
-  SELECT o.location_id, a.required, a.accepted_at, NULLIF(btrim(c.email), '')
-    INTO v_location, v_required, v_accepted, v_email
+  SELECT o.location_id, o.status, a.required, a.accepted_at, NULLIF(btrim(c.email), '')
+    INTO v_location, v_status, v_required, v_accepted, v_email
     FROM public.rental_orders o
     JOIN public.rental_agreements a ON a.order_id = o.id
     LEFT JOIN public.customers c ON c.id = o.customer_id
@@ -176,6 +187,7 @@ BEGIN
   END IF;
   IF NOT v_required THEN RETURN jsonb_build_object('ok', false, 'reason', 'not_required'); END IF;
   IF v_accepted IS NOT NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'already_accepted'); END IF;
+  IF v_status IN ('cancelled', 'closed') THEN RETURN jsonb_build_object('ok', false, 'reason', 'order_closed'); END IF;
   IF v_email IS NULL THEN RETURN jsonb_build_object('ok', false, 'reason', 'no_email'); END IF;
   IF public._queue_rental_agreement_email(p_order_id) IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'no_email');

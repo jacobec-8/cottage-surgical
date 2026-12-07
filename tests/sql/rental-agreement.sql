@@ -71,7 +71,8 @@ SELECT create_staff_order(NULL, 'rental', :'one', jsonb_build_object('location_i
 RESET ROLE; SELECT test_as(NULL);
 SELECT test_order('Pia Pickup') AS pickup_order, test_token('Pia Pickup') AS pickup_token \gset
 SELECT test_assert((:'r'::jsonb->>'ok')::boolean
-  AND (SELECT required AND accepted_at IS NULL AND email_count = 1 AND emailed_at IS NOT NULL FROM rental_agreements WHERE order_id = :'pickup_order'),
+  AND (SELECT required AND accepted_at IS NULL AND email_count = 1 AND emailed_at IS NOT NULL AND emailed_to = 'pia.pickup@example.invalid'
+         FROM rental_agreements WHERE order_id = :'pickup_order'),
   'a staff rental is saved waiting for the agreement, and the customer is emailed');
 SELECT test_assert((SELECT count(*) = 1 AND bool_and(recipient = 'pia.pickup@example.invalid'
     AND subject = 'Please accept your rental agreement for order #' || (SELECT order_no FROM rental_orders WHERE id = :'pickup_order')
@@ -226,5 +227,30 @@ UPDATE rental_orders SET status = 'cancelled' WHERE id = :'nomail_order';
 SET ROLE anon; SELECT accept_rental_agreement(:'nomail_token') AS closed \gset
 RESET ROLE;
 SELECT test_assert(:'closed'::jsonb->>'reason' = 'order_closed', 'a cancelled order''s link no longer accepts');
+SELECT test_as(:'staff'); SET ROLE authenticated;
+SELECT send_rental_agreement(:'nomail_order') AS closed_send \gset
+RESET ROLE; SELECT test_as(NULL);
+SELECT test_assert(:'closed_send'::jsonb->>'reason' = 'order_closed', 'a cancelled order''s agreement isn''t sent');
+
+-- The website's tick counts only from the signed-out website: staff signed in can't pre-accept through it.
+-- (The checkout functions set app.rental_agreement = website for the order they create.)
+BEGIN;
+SELECT test_as(:'staff');
+SELECT set_config('app.rental_agreement', 'website', true);
+INSERT INTO rental_orders (id, customer_id, location_id, status, source, order_type)
+SELECT 'e5000000-0000-0000-0000-000000000003', customer_id, :'loc', 'requested', 'storefront', 'rental' FROM rental_orders WHERE id = :'nomail_order';
+SELECT test_as(NULL);
+COMMIT;
+BEGIN;
+SELECT set_config('app.rental_agreement', 'website', true);
+INSERT INTO rental_orders (id, customer_id, location_id, status, source, order_type)
+SELECT 'e5000000-0000-0000-0000-000000000004', customer_id, :'loc', 'requested', 'storefront', 'rental' FROM rental_orders WHERE id = :'nomail_order';
+COMMIT;
+SELECT test_assert((SELECT required AND accepted_at IS NULL FROM rental_agreements WHERE order_id = 'e5000000-0000-0000-0000-000000000003'),
+  'a signed-in call through the website checkout is saved waiting for the customer');
+SELECT test_assert((SELECT accepted_via = 'website' AND accepted_name = 'Nomi Nomail' AND agent_name = 'Woodbury Pharmacy'
+                      AND agreement_text = rental_agreement_body() FROM rental_agreements WHERE order_id = 'e5000000-0000-0000-0000-000000000004')
+  AND NOT EXISTS (SELECT 1 FROM customer_email_outbox WHERE order_id = 'e5000000-0000-0000-0000-000000000004' AND event_key LIKE 'rental_agreement%'),
+  'the signed-out website checkout saves it accepted, and sends no link');
 
 SELECT 'PASS rental-agreement' AS result;

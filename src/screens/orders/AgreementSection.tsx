@@ -45,7 +45,7 @@ export default function AgreementSection({ o }: { o: OrderDetail }) {
       <div className="mt-1.5 text-xs text-slate-500">
         {!email
           ? 'No email on file. Add the customer’s email, then send the agreement.'
-          : agreement.emailed_at ? `Emailed to ${email} · ${when(agreement.emailed_at)}` : `Not emailed yet · ${email}`}
+          : agreement.emailed_at ? `Emailed to ${agreement.emailed_to ?? email} · ${when(agreement.emailed_at)}` : `Not emailed yet · ${email}`}
       </div>
       <button type="button" disabled={!email || send.isPending} onClick={() => { setMessage(''); send.mutate() }}
         className="mt-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-slate-50 disabled:opacity-50">

@@ -90,7 +90,7 @@ export default function AgreementAcceptPage({ token: rawToken }: { token: string
                     className="mt-0.5 h-4 w-4 shrink-0 accent-navy aria-[invalid=true]:outline aria-[invalid=true]:outline-2 aria-[invalid=true]:outline-offset-2 aria-[invalid=true]:outline-red-600" />
                   <span>
                     <label htmlFor="accept-agreement">I have read and agree to the</label>{' '}
-                    <Link href={agreementPageHref(data.location_id)} target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-terracotta">rental agreement</Link>.
+                    <Link href={agreementPageHref(data.location_id)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-terracotta">rental agreement</Link>.
                   </span>
                 </div>
                 {problem && <p role="alert" className="text-sm text-red-700">{problem}</p>}

@@ -9,7 +9,8 @@ import type { DriverOption } from './types'
 export const STOP_SELECT =
   'id,leg_type,status,scheduled_date,window_start,window_end,started_at,completed_at,address_line1,address_city,address_state,address_zip,driver_id,requires_driver,location_id,location:pickup_locations!deliveries_location_id_fkey(name),' +
   'driver:drivers!deliveries_driver_id_fkey(first_name,last_name),' +
-  'order:rental_orders(id,order_no,payment_status,payment_preference,customer:customers(full_name),rental_line_items(quantity,equipment:equipment_items(name,image_url))),' +
+  'order:rental_orders(id,order_no,payment_status,payment_preference,customer:customers(full_name),rental_line_items(quantity,equipment:equipment_items(name,image_url)),' +
+  'rental_agreement:rental_agreements(required,accepted_at,accepted_name,accepted_via,emailed_at,email_count)),' +
   'delivery_photos(storage_path,captured_at,notes),attempts:stop_attempts(reason,note,created_at)'
 
 /** Every driver this scope can assign, home or shared; each stop lists only those set up for its location (3LOC-002). */

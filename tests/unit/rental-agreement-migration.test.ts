@@ -62,6 +62,10 @@ test('nothing is handed over while the agreement waits; return pickups and syste
   assert.match(SQL, /CREATE CONSTRAINT TRIGGER zz_agreement_before_handover_change AFTER UPDATE ON public\.deliveries\s+DEFERRABLE INITIALLY DEFERRED/)
 })
 
+test('only a signed-out website checkout counts as the customer\'s tick', () => {
+  assert.match(functionBody('create_rental_agreement'), /current_setting\('app\.rental_agreement', true\) = 'website' AND auth\.uid\(\) IS NULL/)
+})
+
 test('rentals before 159 are not held, and only rentals get an agreement', () => {
   assert.match(SQL, /INSERT INTO public\.rental_agreements \(order_id, required\)\s+SELECT o\.id, false FROM public\.rental_orders o\s+WHERE o\.order_type = 'rental'/)
   assert.match(SQL, /CREATE TRIGGER zz_rental_agreement_row AFTER INSERT ON public\.rental_orders\s+FOR EACH ROW WHEN \(NEW\.order_type = 'rental'\)/)

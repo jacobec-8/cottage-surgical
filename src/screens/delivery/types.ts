@@ -1,5 +1,6 @@
 import type { DriverWithLocations } from '../../lib/driverLocations'
 import type { StopAttempt } from './stopStatus'
+import type { RentalAgreementState } from '../../lib/rentalAgreement'
 
 type Photo = { storage_path: string; captured_at: string; notes: string | null }
 
@@ -28,6 +29,8 @@ export type Deliv = {
     payment_preference: string | null
     customer: { full_name: string } | null
     rental_line_items: { quantity: number; equipment: { name: string; image_url?: string | null } | null }[]
+    /** Rentals only (159). */
+    rental_agreement?: RentalAgreementState | RentalAgreementState[] | null
   } | null
   delivery_photos: Photo[]
   attempts: StopAttempt[]

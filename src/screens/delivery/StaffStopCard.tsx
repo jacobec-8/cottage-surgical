@@ -16,7 +16,7 @@ import StopProgressView from './StopProgressView'
 import { businessToday, latestAttempt, stopTone } from './stopStatus'
 import { addressLabel, clickableCard, customerLabel, DetailsHint, lifecycleError, stopOpen, type OpenStop } from './cardParts'
 import { hasAddress, type Deliv, type DriverOption } from './types'
-import { agreementErrorMessage } from '../../lib/rentalAgreement'
+import { agreementErrorMessage, agreementOf, agreementPending, driverLockMessage } from '../../lib/rentalAgreement'
 
 const SAVED_MESSAGE_MS = 4000
 
@@ -117,6 +117,7 @@ export default function StaffStopCard({ d, drivers, onOpen, selected }: { d: Del
       {showForm && (
         <div ref={scheduleBox} className="cursor-default" onClick={stopOpen}>
           <ScheduleForm d={d} drivers={drivers}
+            driverLock={d.leg_type === 'delivery' && agreementPending(agreementOf(d.order?.rental_agreement)) ? driverLockMessage(d.order?.customer?.full_name) : null}
             onSaved={(text) => { setEditing(false); setMsg({ text, ok: true }) }}
             onCancel={d.status === 'pending' ? undefined : () => setEditing(false)} />
         </div>

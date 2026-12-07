@@ -140,7 +140,7 @@ export const ORDER_DETAIL_SELECT =
   `${LINE_SELECT},${DELIVERY_DETAIL_SELECT},` +
   'recurring_charges(id,amount,status,billing_start,billing_end,next_due_date,last_billed_on),' +
   'deposits(id,amount,status,held_at),' +
-  'rental_agreement:rental_agreements(required,accepted_at,accepted_name,accepted_via,emailed_at,email_count)'
+  'rental_agreement:rental_agreements(required,accepted_at,accepted_name,accepted_via,emailed_at,emailed_to,email_count)'
 
 /** Order statuses that may have a pickup queued from the Orders screen. */
 export const PICKUP_ELIGIBLE: ReadonlySet<string> = new Set(['active', 'overdue', 'delivered'])

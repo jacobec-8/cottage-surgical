@@ -429,7 +429,7 @@ export default function Checkout() {
                     </Checked>
                     <span>
                       <label htmlFor="checkout-agreement">I have read and agree to the</label>{' '}
-                      <Link href={agreementPageHref(fulfillment === 'pickup' ? pickupLocationId : null)} target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-terracotta">rental agreement</Link>.
+                      <Link href={agreementPageHref(fulfillment === 'pickup' ? pickupLocationId : null)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-terracotta">rental agreement</Link>.
                     </span>
                   </div>
                 )}

@@ -8,6 +8,7 @@ export type RentalAgreementState = {
   accepted_name: string | null
   accepted_via: 'website' | 'email_link' | string | null
   emailed_at: string | null
+  emailed_to?: string | null
   email_count: number
 }
 
@@ -16,6 +17,7 @@ export const AGREEMENT_UNTICKED_MSG = 'Please accept the rental agreement to con
 export const AGREEMENT_DRIVER_MSG = 'The customer hasn’t accepted the rental agreement yet. You can assign a driver once it’s accepted.'
 export const AGREEMENT_HANDOVER_MSG = 'The customer hasn’t accepted the rental agreement yet. Hand the equipment over once it’s accepted.'
 export const NEW_ORDER_DRIVER_NOTE = 'Assign a driver once the customer accepts the rental agreement. It’s emailed to them when you save.'
+export const NEW_ORDER_DRIVER_NOTE_NO_EMAIL = 'Assign a driver once the customer accepts the rental agreement. Add their email so it can be sent to them.'
 
 export const SEND_AGREEMENT_REASONS: Record<string, string> = {
   no_email: 'Add the customer’s email first, then send the agreement.',
@@ -23,6 +25,7 @@ export const SEND_AGREEMENT_REASONS: Record<string, string> = {
   not_required: 'This order doesn’t need a rental agreement.',
   forbidden: 'You can’t send this order’s rental agreement.',
   not_found: 'This order wasn’t found. Reload the page and try again.',
+  order_closed: 'This order is closed, so the agreement isn’t needed.',
 }
 
 /** The order's agreement, whether the API returns it as an object or a one-row list. */
