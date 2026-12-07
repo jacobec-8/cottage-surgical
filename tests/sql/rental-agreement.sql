@@ -253,4 +253,41 @@ SELECT test_assert((SELECT accepted_via = 'website' AND accepted_name = 'Nomi No
   AND NOT EXISTS (SELECT 1 FROM customer_email_outbox WHERE order_id = 'e5000000-0000-0000-0000-000000000004' AND event_key LIKE 'rental_agreement%'),
   'the signed-out website checkout saves it accepted, and sends no link');
 
+-- ── 160: cancelling a stop that has a driver is never a hand-over ───────────
+INSERT INTO rental_orders (id, customer_id, location_id, status, source, order_type, fulfillment_method, payment_status)
+SELECT 'e5000000-0000-0000-0000-000000000005', customer_id, :'loc', 'scheduled', 'staff', 'rental', 'delivery', 'unpaid'
+  FROM rental_orders WHERE id = :'nomail_order';
+INSERT INTO deliveries (id, order_id, leg_type, requires_driver, status, location_id, driver_id, address_line1, address_city, scheduled_date) VALUES
+ ('e6000000-0000-0000-0000-000000000005', 'e5000000-0000-0000-0000-000000000005', 'delivery', true, 'scheduled', :'loc', :'driver', '2 Oak St', 'Woodbury', CURRENT_DATE + 2);
+SELECT test_as(:'staff'); SET ROLE authenticated;
+SELECT cancel_order('e5000000-0000-0000-0000-000000000005', 'Never came to pick up') AS cancelled \gset
+RESET ROLE; SELECT test_as(NULL);
+SELECT test_assert((:'cancelled'::jsonb->>'ok')::boolean
+  AND (SELECT status = 'cancelled' FROM deliveries WHERE id = 'e6000000-0000-0000-0000-000000000005')
+  AND (SELECT status = 'cancelled' FROM rental_orders WHERE id = 'e5000000-0000-0000-0000-000000000005'),
+  'an unpaid order with a driver on its stop, its agreement not accepted, still cancels: ' || :'cancelled');
+
+-- ── 160: Edit rental's monthly rate is locked like Inventory prices ────────
+UPDATE staff_module_access SET enabled = false WHERE location_id = :'loc' AND module_key = 'edit_prices';
+SELECT test_as(:'staff'); SET ROLE authenticated;
+SELECT update_rental_details(:'delivery_order', 'Del Ivery', '5165550100', 'del.ivery@example.invalid', '2 Oak St', 'Woodbury', 'NY', '11797',
+  NULL, NULL, 1, NULL, NULL) AS cheaper,
+       update_rental_details(:'delivery_order', 'Del Ivery', '5165550199', 'del.ivery@example.invalid', '2 Oak St', 'Woodbury', 'NY', '11797',
+  NULL, NULL, (SELECT monthly_rate FROM rental_orders WHERE id = :'delivery_order'), NULL, NULL) AS same \gset
+RESET ROLE; SELECT test_as(NULL);
+SELECT test_assert(:'cheaper'::jsonb->>'reason' = 'price_locked' AND (SELECT monthly_rate <> 1 FROM rental_orders WHERE id = :'delivery_order'),
+  'staff without Change prices can''t change the monthly rate');
+SELECT test_assert((:'same'::jsonb->>'ok')::boolean AND (SELECT phone = '5165550199' FROM customers WHERE full_name = 'Del Ivery'),
+  'the rest of the rental still saves when the rate is left alone: ' || :'same');
+UPDATE staff_module_access SET enabled = true WHERE location_id = :'loc' AND module_key = 'edit_prices';
+INSERT INTO staff_module_access (location_id, module_key, enabled) SELECT :'loc', 'edit_prices', true
+ WHERE NOT EXISTS (SELECT 1 FROM staff_module_access WHERE location_id = :'loc' AND module_key = 'edit_prices');
+SELECT test_as(:'staff'); SET ROLE authenticated;
+SELECT update_rental_details(:'delivery_order', 'Del Ivery', '5165550199', 'del.ivery@example.invalid', '2 Oak St', 'Woodbury', 'NY', '11797',
+  NULL, NULL, 110, NULL, NULL) AS allowed \gset
+RESET ROLE; SELECT test_as(NULL);
+SELECT test_assert((:'allowed'::jsonb->>'ok')::boolean AND (SELECT monthly_rate = 110 FROM rental_orders WHERE id = :'delivery_order')
+  AND (SELECT amount = 110 FROM recurring_charges WHERE order_id = :'delivery_order'),
+  'with Change prices on, staff change the rate and billing follows: ' || :'allowed');
+
 SELECT 'PASS rental-agreement' AS result;

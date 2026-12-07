@@ -86,7 +86,10 @@ function CardBody({ o, onClose, actions, focusDeliveryId }: BodyProps) {
   const canSeeMoney = profile?.role === 'owner' || profile?.role === 'admin'
   const tabs = orderTabs(o, canSeeMoney)
   const [tab, setTab] = useState<OrderTab>(firstTab(focusDeliveryId))
-  const [msg, setMsg] = useState('')
+  // Failures show in red, confirmations in grey.
+  const [note, setNote] = useState<{ text: string; error: boolean }>({ text: '', error: false })
+  const msg = note.text
+  const setMsg = (text: string, tone?: 'error') => setNote({ text, error: tone === 'error' })
   const payment = usePaymentState(o, setMsg)
   const [editing, setEditing] = useState(false)
   const schedulePickup = useSchedulePickup(setMsg)
@@ -143,7 +146,9 @@ function CardBody({ o, onClose, actions, focusDeliveryId }: BodyProps) {
               onSubmit={(address) => schedulePickup.mutate({ orderId: o.id, address }, { onSuccess: () => setAskAddress(false) })}
             />
           )}
-          {msg && <p className="text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">{msg}</p>}
+          {msg && (note.error
+            ? <p role="alert" className="text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5">{msg}</p>
+            : <p role="status" className="text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">{msg}</p>)}
           {isClosed && (o.closed_reason || o.closed_at) && (
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
               <span className="font-medium capitalize">{o.status === 'cancelled' ? 'Cancelled' : 'Closed out'}</span>

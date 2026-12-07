@@ -28,5 +28,7 @@ test('the parser sees the functions this guard exists for', () => {
     assert.ok(latest.has(name), `${name} not found in migrations`)
   }
   // The latest definition wins: 139 (section switches) rebuilt all three to declare their section.
-  for (const name of ['update_rental_details', 'settle_deposit', 'cancel_order']) assert.equal(latest.get(name)?.file, '139_section_switches.sql', name)
+  for (const name of ['settle_deposit', 'cancel_order']) assert.equal(latest.get(name)?.file, '139_section_switches.sql', name)
+  // 160 rebuilt update_rental_details to lock the monthly rate like Inventory prices.
+  assert.equal(latest.get('update_rental_details')?.file, '160_cancel_and_rate_lock.sql')
 })

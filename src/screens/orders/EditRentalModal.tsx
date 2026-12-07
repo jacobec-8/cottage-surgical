@@ -12,6 +12,8 @@ import { newRequestId, shortRef, withRequestId } from '../../lib/requestId'
 import { failureCode, failureLayer } from '../../lib/saveFailure'
 import { logSaveFailure } from '../../lib/saveFailureLog'
 import type { OrderDetail } from './types'
+import { useAuth } from '../../contexts/AuthContext'
+import { useStaffModuleAccess } from '../../lib/useStaffModuleAccess'
 
 const REASONS: Record<string, string> = {
   forbidden: 'Only staff and admins can edit rentals.',
@@ -28,12 +30,15 @@ const REASONS: Record<string, string> = {
   store_no_delivery: 'This store doesn’t deliver.',
   missing_address: 'Enter a delivery address before switching to delivery.',
   invalid_method: 'Choose delivery or in-store pickup.',
+  price_locked: 'The monthly rate is set by the owner. Ask them to change it, or to turn on Change prices for you.',
 }
 /** Server refusals about one field, so the message lands on that field. */
 const REASON_FIELDS: Record<string, string> = {
-  missing_name: 'fullName', invalid_rate: 'monthlyRate', invalid_deposit: 'deposit', invalid_dates: 'endDate', missing_address: 'line1',
+  missing_name: 'fullName', invalid_rate: 'monthlyRate', price_locked: 'monthlyRate', invalid_deposit: 'deposit', invalid_dates: 'endDate', missing_address: 'line1',
 }
 type Method = 'delivery' | 'pickup'
+/** Staff without "Change prices" see the rate but can't change it, as in Inventory (160). */
+const LOCKED_PRICES = 'Locked by the owner (Staff Access → Change prices)'
 const OPEN_STOP = new Set(['pending', 'scheduled'])
 
 export default function EditRentalModal({
@@ -46,6 +51,9 @@ export default function EditRentalModal({
   onSaved: () => void
 }) {
   const qc = useQueryClient()
+  const { profile } = useAuth()
+  const access = useStaffModuleAccess(order.location_id)
+  const rateLocked = profile?.role === 'staff' && !access.canAccess('edit_prices')
   const [form, setForm] = useState({
     fullName: order.customer?.full_name ?? '',
     phone: order.customer?.phone ?? '',
@@ -230,7 +238,9 @@ export default function EditRentalModal({
                 <Checked name="endDate"><input type="date" value={form.endDate} onChange={(e) => set('endDate')(e.target.value)} className={`mt-1 ${input}`} /></Checked>
               </label>
               <label className="text-xs text-slate-500">Monthly rate ($)
-                <Checked name="monthlyRate"><input inputMode="decimal" value={form.monthlyRate} onChange={(e) => set('monthlyRate')(e.target.value)} className={`mt-1 ${input}`} /></Checked>
+                <Checked name="monthlyRate"><input inputMode="decimal" value={form.monthlyRate} readOnly={rateLocked} title={rateLocked ? LOCKED_PRICES : undefined}
+                  onChange={(e) => set('monthlyRate')(e.target.value)} className={`mt-1 ${input} ${rateLocked ? 'bg-slate-50 text-slate-500' : ''}`} /></Checked>
+                {rateLocked && <span className="mt-1 block text-[11px] text-slate-400">{LOCKED_PRICES}</span>}
               </label>
               <label className="text-xs text-slate-500">Deposit held ($) — updates the held deposit record
                 <Checked name="deposit"><input inputMode="decimal" value={form.deposit} onChange={(e) => set('deposit')(e.target.value)} className={`mt-1 ${input}`} /></Checked>
