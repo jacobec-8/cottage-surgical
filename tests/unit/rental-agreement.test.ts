@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   acceptedViaLabel, agreementErrorMessage, agreementOf, agreementPageHref, agreementPending,
-  driverLockMessage, handoverLockMessage, uuidOrNull, AGREEMENT_DRIVER_MSG, AGREEMENT_HANDOVER_MSG,
-  type RentalAgreementState,
+  agreementBlocks, driverLockMessage, handoverLockMessage, uuidOrNull, AGREEMENT_DRIVER_MSG, AGREEMENT_HANDOVER_MSG,
+  type AgreementBlock, type RentalAgreementState,
 } from '../../src/lib/rentalAgreement.ts'
 import { checkoutProblems } from '../../src/lib/formChecks/peopleChecks.ts'
 import { dispatchErrorMessage } from '../../src/lib/dispatchErrors.ts'
@@ -55,4 +55,38 @@ test('checkout needs the box ticked only when the cart has a rental', () => {
   assert.deepEqual(checkoutProblems(form, 'pickup', true, { needed: true, accepted: true }), [])
   assert.deepEqual(checkoutProblems(form, 'pickup', true, { needed: false, accepted: false }), [])
   assert.deepEqual(checkoutProblems(form, 'pickup', true), [])
+})
+
+const AGREEMENT = "This is a contract of renting only and not of sale. The undersigned renter agrees that he has rented the item(s) herein described upon the express condition that it will at all times remain the property of the rental agent named above; that he has examined said item, found it to be in good condition and will return it in as good condition as when he received it, ordinary wear and tear excepted; that he will return at once to the rental agent any item not functioning normally; that he will pay promptly when due all charges which accrue because of this rental, including damages to said item. In the event the renter fails to return said item at the agreed time, or fails to abide by any of the other terms of this contract, the rental agent may repossess it without notice to the renter, and the rental agent is hereby released from all claims arising therefrom. All charges are based on the time item is in renter's possession whether in use or not. The rental agent is not responsible for accidents or injuries caused directly or indirectly in the use of the rented item."
+
+const rejoin = (blocks: AgreementBlock[]) =>
+  blocks.map((b) => (b.kind === 'list' ? [b.intro, ...b.items].join(' ') : b.text)).join(' ')
+
+test('the agreement page lays the text out as an opening line, the renter\'s promises and one paragraph per sentence', () => {
+  const blocks = agreementBlocks(AGREEMENT)
+  assert.deepEqual(blocks.map((b) => b.kind), ['paragraph', 'list', 'paragraph', 'paragraph', 'paragraph'])
+  assert.equal(blocks[0].kind === 'paragraph' && blocks[0].text, 'This is a contract of renting only and not of sale.')
+  const list = blocks[1]
+  assert.ok(list.kind === 'list')
+  assert.equal(list.intro, 'The undersigned renter agrees')
+  assert.equal(list.items.length, 4)
+  assert.ok(list.items[0].startsWith('that he has rented the item(s)') && list.items[0].endsWith('named above;'))
+  assert.equal(list.items[2], 'that he will return at once to the rental agent any item not functioning normally;')
+  assert.ok(list.items[3].endsWith('including damages to said item.'))
+  assert.equal(blocks[4].kind === 'paragraph' && blocks[4].text, 'The rental agent is not responsible for accidents or injuries caused directly or indirectly in the use of the rented item.')
+})
+
+test('the agreement layout keeps every word and mark exactly as stored', () => {
+  assert.equal(rejoin(agreementBlocks(AGREEMENT)), AGREEMENT)
+  const other = 'Rent is due monthly. Late items are charged; damage is charged; loss is charged.'
+  assert.equal(rejoin(agreementBlocks(other)), other)
+})
+
+test('text without a list shape stays as plain paragraphs, and empty text shows nothing', () => {
+  assert.deepEqual(agreementBlocks('One term only. Another term.'), [
+    { kind: 'paragraph', text: 'One term only.' },
+    { kind: 'paragraph', text: 'Another term.' },
+  ])
+  assert.deepEqual(agreementBlocks('   '), [])
+  assert.deepEqual(agreementBlocks(null), [])
 })
