@@ -17,6 +17,7 @@ import { DRIVER_LOCATION_FIELDS, driversForLocation, type DriverWithLocations } 
 import { DRIVER_BUSY_MSG, dispatchErrorMessage, windowProblem } from '../lib/dispatchErrors'
 import { customerMatches, fetchAllPages, MIN_SEARCH_LENGTH, type OrderCustomer } from './neworder/customerMatches'
 import { canAddMore, nextQty, outOfStockMessage, stockLabel, storeStock, type Shortage } from './neworder/stock'
+import { NEW_ORDER_DRIVER_NOTE, NEW_ORDER_DRIVER_NOTE_NO_EMAIL } from '../lib/rentalAgreement'
 
 type Item = {
   id: string
@@ -66,12 +67,14 @@ export default function NewOrder() {
   const qc = useQueryClient()
   const { selectedLocationId, selectedLocation, isAllLocations, locations, setSelectedLocationId } = useLocationScope()
   const [mode, setMode] = useState<'rental' | 'purchase'>('rental')
+  // A rental's driver waits for the customer's rental agreement, emailed on save (159).
+  const driverWaits = mode === 'rental'
   const [method, setMethod] = useState<Method>('delivery')
 
   // customer
   const [custMode, setCustMode] = useState<'existing' | 'new'>('existing')
   const [custSearch, setCustSearch] = useState('')
-  const [cust, setCust] = useState<{ id: string; name: string } | null>(null)
+  const [cust, setCust] = useState<{ id: string; name: string; email: string | null } | null>(null)
   const [nc, setNc] = useState({ full_name: '', phone: '', email: '', dob: '', line1: '', city: '', state: 'NY', zip: '' })
 
   // cart + delivery
@@ -209,7 +212,7 @@ export default function NewOrder() {
       p_customer_id: customerId,
       p_order_type: mode,
       p_items: cart.map((l) => ({ item_id: l.item_id, quantity: l.qty })),
-      p_delivery: { location_id: selectedLocationId, method, scheduled_date: deliv.date || null, window_start: deliv.time || null, window_end: deliv.time ? deliv.end || null : null, driver_id: method === 'delivery' ? deliv.driver || null : null, notes: deliv.notes || null,
+      p_delivery: { location_id: selectedLocationId, method, scheduled_date: deliv.date || null, window_start: deliv.time || null, window_end: deliv.time ? deliv.end || null : null, driver_id: method === 'delivery' && !driverWaits ? deliv.driver || null : null, notes: deliv.notes || null,
         payment_amount: method === 'delivery' ? Number(paidAmount) : null },
       p_deposit: mode === 'rental' && deliv.deposit ? Math.max(0, Number(deliv.deposit)) : null,
       p_new_customer: newCustomer,
@@ -319,7 +322,7 @@ export default function NewOrder() {
                 </div>
                 <div className="mt-2 space-y-1">
                   {matchedCustomers.map((c) => (
-                    <button type="button" key={c.id} onClick={() => { setCust({ id: c.id, name: c.full_name }); setCustSearch(''); revealSoon(() => equipmentRef.current) }}
+                    <button type="button" key={c.id} onClick={() => { setCust({ id: c.id, name: c.full_name, email: c.email ?? null }); setCustSearch(''); revealSoon(() => equipmentRef.current) }}
                       className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-sm flex justify-between gap-3">
                       <span className="min-w-0 truncate">{c.full_name}</span><span className="min-w-0 truncate text-slate-400">{[c.phone, c.email].filter(Boolean).join(' · ')}</span>
                     </button>
@@ -421,11 +424,12 @@ export default function NewOrder() {
         <div className="grid grid-cols-2 gap-3">
           <div><span className="text-xs text-slate-500">{method === 'pickup' ? 'Pickup date' : 'Date'}</span><input type="date" aria-label={method === 'pickup' ? 'Pickup date' : 'Date'} value={deliv.date} onChange={(e) => setDeliv({ ...deliv, date: e.target.value })} className={`w-full ${inp}`} /></div>
           {method === 'delivery' ? <div><span className="text-xs text-slate-500">Driver</span>
-            <select value={deliv.driver} onChange={(e) => setDeliv({ ...deliv, driver: e.target.value })} className={`w-full ${inp}`}>
+            <select aria-label="Driver" value={driverWaits ? '' : deliv.driver} disabled={driverWaits} onChange={(e) => setDeliv({ ...deliv, driver: e.target.value })} className={`w-full ${inp} disabled:opacity-60`}>
               <option value="">Unassigned</option>
               {storeDrivers.map((d) => <option key={d.id} value={d.id}>{d.first_name} {d.last_name}{busyDrivers.data?.has(d.id) ? ' — busy then' : ''}</option>)}
             </select>
           </div> : <div className="self-end text-sm text-slate-500 pb-2">No driver: the customer collects at the counter.</div>}
+          {method === 'delivery' && driverWaits && <p role="note" className="col-span-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{(custMode === 'new' ? nc.email : cust?.email)?.trim() ? NEW_ORDER_DRIVER_NOTE : NEW_ORDER_DRIVER_NOTE_NO_EMAIL}</p>}
           <div><span className="text-xs text-slate-500">{method === 'pickup' ? 'Pickup time' : 'Delivery time'}</span><Checked name="start"><input type="time" value={deliv.time} onChange={(e) => setDeliv({ ...deliv, time: e.target.value })} className={`w-full ${inp}`} /></Checked></div>
           <div><span className="text-xs text-slate-500">Until{deliv.time && !deliv.end ? ' (1 hour if blank)' : ''}</span><Checked name="end"><input type="time" aria-label="Delivery end time" value={deliv.end} onChange={(e) => setDeliv({ ...deliv, end: e.target.value })} className={`w-full ${inp}`} /></Checked></div>
           {mode === 'rental' && <div><span className="text-xs text-slate-500">Deposit ($)</span><Checked name="deposit"><input inputMode="decimal" value={deliv.deposit} onChange={(e) => setDeliv({ ...deliv, deposit: e.target.value })} className={`w-full ${inp}`} /></Checked></div>}

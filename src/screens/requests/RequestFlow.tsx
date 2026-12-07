@@ -15,6 +15,7 @@ import { STOP_SELECT, useActiveDrivers } from '../delivery/stopData'
 import { lifecycleError } from '../delivery/cardParts'
 import type { Deliv } from '../delivery/types'
 import { confirmRequest } from './confirmRequest'
+import { agreementErrorMessage, agreementOf, agreementPending, driverLockMessage, handoverLockMessage } from '../../lib/rentalAgreement'
 
 type Payment = ReturnType<typeof usePaymentState>
 type StepProps = { o: OrderDetail; onMessage: (message: string) => void }
@@ -25,6 +26,7 @@ const BUTTON = 'inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-blue-600
  * The order's next step, opened where it stands (owner's walkthrough, 2026-11-06).
  * Delivery: take payment → schedule and assign a driver. Pickup: get it ready →
  * take payment at the counter → hand it over. Nothing ahead of payment is offered.
+ * A rental also waits for the customer's rental agreement before a driver or the hand-over (159).
  */
 export default function RequestFlow({ o, payment, onMessage }: StepProps & { payment: Payment }) {
   const step = nextStep(o)
@@ -128,8 +130,9 @@ function StopForm({ o, onMessage }: StepProps) {
   })
   if (stop.isLoading) return <p className="text-sm text-slate-500">Loading…</p>
   if (!stop.data) return <p className="text-sm text-slate-600">This order has no delivery stop yet. Reload the page and try again.</p>
+  const lock = agreementPending(agreementOf(o.rental_agreement)) ? driverLockMessage(o.customer?.full_name) : null
   return (
-    <ScheduleForm d={stop.data} drivers={drivers.data ?? []}
+    <ScheduleForm d={stop.data} drivers={drivers.data ?? []} driverLock={lock}
       onSaved={(message) => { onMessage(message); invalidateOrderWorkflow(qc) }} />
   )
 }
@@ -144,12 +147,14 @@ function HandoverStep({ o, onMessage }: StepProps) {
       if (!data?.ok) throw new Error(lifecycleError(data))
     },
     onSuccess: () => { onMessage('Handed over.'); invalidateOrderWorkflow(qc) },
-    onError: (error) => onMessage((error as Error).message),
+    onError: (error) => onMessage(agreementErrorMessage((error as Error).message, true) ?? (error as Error).message),
   })
+  const waiting = agreementPending(agreementOf(o.rental_agreement))
   return (
     <div className="space-y-3 text-sm text-slate-700">
       <p>Paid. Hand the equipment over at the counter.</p>
-      <button type="button" className={BUTTON} disabled={!leg || done.isPending} onClick={() => done.mutate()}>
+      {waiting && <p role="note" className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">{handoverLockMessage(o.customer?.full_name)}</p>}
+      <button type="button" className={BUTTON} disabled={!leg || waiting || done.isPending} onClick={() => done.mutate()}>
         {done.isPending ? 'Saving…' : 'Pickup done'}
       </button>
     </div>

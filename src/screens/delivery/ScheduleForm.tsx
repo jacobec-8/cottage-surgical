@@ -18,10 +18,12 @@ type Props = {
   onSaved: (message: string) => void
   /** Shown when the form was opened from "Change"; absent while the stop still needs scheduling. */
   onCancel?: () => void
+  /** Why no driver can be picked yet (the rental agreement isn't accepted, 159); the date and time stay open. */
+  driverLock?: string | null
 }
 
 /** Staff: driver, address, date and time for one stop. */
-export default function ScheduleForm({ d, drivers: allDrivers, onSaved, onCancel }: Props) {
+export default function ScheduleForm({ d, drivers: allDrivers, onSaved, onCancel, driverLock = null }: Props) {
   const qc = useQueryClient()
   const isStorePickup = d.leg_type === 'pickup' && !d.requires_driver
   const missingAddress = !isStorePickup && !hasAddress(d)
@@ -53,7 +55,7 @@ export default function ScheduleForm({ d, drivers: allDrivers, onSaved, onCancel
         : {}
       const patch = {
         ...addressPatch,
-        driver_id: isStorePickup ? null : driver || null,
+        driver_id: isStorePickup || driverLock ? null : driver || null,
         scheduled_date: date || null,
         window_start: appointmentTime || null,
         window_end: appointmentTime ? appointmentEnd || null : null,
@@ -76,12 +78,12 @@ export default function ScheduleForm({ d, drivers: allDrivers, onSaved, onCancel
   return (
     // The stop card shows the confirmation (onSaved), so SaveForm doesn't add one.
     <SaveForm aria-label="Schedule stop" onSave={() => save.mutateAsync()}
-      validate={() => scheduleProblems({ driverChosen: !isStorePickup && Boolean(driver), addressEditable, missingAddress, street: addr.line1, city: addr.city, state: addr.state, zip: addr.zip, start: appointmentTime, end: appointmentEnd })} savedMessage={null} errorClassName="w-full"
+      validate={() => scheduleProblems({ driverChosen: !isStorePickup && !driverLock && Boolean(driver), addressEditable, missingAddress, street: addr.line1, city: addr.city, state: addr.state, zip: addr.zip, start: appointmentTime, end: appointmentEnd })} savedMessage={null} errorClassName="w-full"
       className="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
       {!isStorePickup && (
         <div>
           {label('Driver')}
-          <select value={driver} onChange={(e) => setDriver(e.target.value)} className={`${inp} bg-white`}>
+          <select aria-label="Driver" value={driverLock ? '' : driver} disabled={Boolean(driverLock)} onChange={(e) => setDriver(e.target.value)} className={`${inp} bg-white disabled:opacity-60`}>
             <option value="">Unassigned</option>
             {drivers.map((dr) => (
               <option key={dr.id} value={dr.id}>
@@ -91,6 +93,7 @@ export default function ScheduleForm({ d, drivers: allDrivers, onSaved, onCancel
           </select>
         </div>
       )}
+      {!isStorePickup && driverLock && <p role="note" className="w-full rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{driverLock}</p>}
       {addressEditable && (
         <div className="flex w-full flex-wrap gap-2">
           <div className="min-w-48 flex-[2]">{label('Street')}<Checked name="street"><input value={addr.line1} onChange={(e) => setAddr({ ...addr, line1: e.target.value })} className={`w-full ${inp}`} /></Checked></div>

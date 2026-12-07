@@ -7,6 +7,7 @@ import type { OrderDetail } from './types'
 import { fmtDate, orderPaymentState, paymentStateLabel } from './format'
 import { CustomerSection, Section } from './DetailSections'
 import MarkPaidForm from './MarkPaidForm'
+import AgreementSection from './AgreementSection'
 import { amountDue, depositHeld } from './paymentDue'
 import type { SettablePaymentState, usePaymentState } from './usePaymentState'
 
@@ -35,6 +36,7 @@ export default function OrderFacts({ o, payment, backofficeLinks }: { o: OrderDe
         )}
         {nextCharge?.next_due_date && <div className="mt-2 text-xs text-slate-500">Next monthly charge {fmtDate(nextCharge.next_due_date)}</div>}
       </Section>
+      {backofficeLinks && <AgreementSection o={o} />}
     </>
   )
 }

@@ -28,6 +28,7 @@ export const CHECKOUT_REASONS: Record<string, string> = {
   out_of_stock: 'Sorry — something in your cart just sold out. Update your cart or call us.',
   invalid_payment_method: 'Choose a payment method that matches pickup or delivery.',
   invalid_redirect: 'Checkout is misconfigured for this site. Please call us.',
+  agreement_required: 'Please accept the rental agreement to continue.',
 }
 
 /** A cart with a purchase is paid online as one payment; pay-later is for rental-only carts. */

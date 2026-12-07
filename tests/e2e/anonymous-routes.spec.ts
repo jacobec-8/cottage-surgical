@@ -367,6 +367,7 @@ test('double-clicking rental submit sends one request, with its save key and req
   await page.getByPlaceholder('Full name').fill('Repeat Customer')
   await page.getByPlaceholder('Phone').fill('5165550100')
   await page.getByPlaceholder('Email').fill('repeat@example.com')
+  await page.getByRole('checkbox', { name: /I have read and agree/ }).check()
   await page.getByRole('button', { name: 'Submit Request' }).dblclick()
 
   await expect(page.getByText('Request received: #4321', { exact: true })).toBeVisible()
@@ -401,6 +402,7 @@ test('an unpaid delivery request is paid to the store, labelled Delivery on the 
   await expect(page.getByTestId('summary-fulfillment')).toContainText('Delivery')
   await expect(page.getByRole('region', { name: 'Your order' })).toContainText('The pharmacy will call you')
   await fillDelivery(page)
+  await page.getByRole('checkbox', { name: /I have read and agree/ }).check()
   await page.getByRole('button', { name: 'Submit Request' }).click()
   await expect(page.getByText('Request received: #4322', { exact: true })).toBeVisible()
   await expect(page.locator('main')).toContainText('call you to take payment')
@@ -530,6 +532,7 @@ test('a rental and a purchase pay once through the combined call, and a Stripe c
   const summary = page.getByRole('region', { name: 'Your order' })
   await expect(summary.getByText('$425', { exact: true })).toBeVisible()
   await fillDelivery(page)
+  await page.getByRole('checkbox', { name: /I have read and agree/ }).check()
   await page.getByRole('button', { name: 'Continue to Secure Payment' }).dblclick()
   await expect(page).toHaveURL(FAKE_STRIPE)
 
@@ -543,6 +546,7 @@ test('a rental and a purchase pay once through the combined call, and a Stripe c
   expect(sent.p_notes).toBeNull()
   expect(sent.p_request_key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   expect((sent.p_fulfillment as { payment_method?: string }).payment_method).toBe('online')
+  expect((sent.p_fulfillment as { agreement_accepted?: boolean }).agreement_accepted).toBe(true)
 
   // The cart is kept until Stripe confirms payment.
   await page.goto('/', { waitUntil: 'domcontentloaded' })
@@ -593,6 +597,7 @@ test('a rental-only cart paid online still uses today’s rental call', async ({
   await expect(page.getByText(/everything is paid online together/)).toHaveCount(0)
   await page.getByText('Pay Online', { exact: true }).click()
   await fillDelivery(page)
+  await page.getByRole('checkbox', { name: /I have read and agree/ }).check()
   await page.getByRole('button', { name: 'Continue to Secure Payment' }).click()
   await expect(page).toHaveURL(FAKE_STRIPE)
   expect(rpcs.create_stripe_rental_checkout_once.calls()).toBe(1)

@@ -1,5 +1,7 @@
 // Staff-readable text for the database's dispatch rules (migration 075).
 
+import { AGREEMENT_DRIVER_MSG } from './rentalAgreement.ts'
+
 export const DRIVER_BUSY_MSG = 'That driver already has a stop at that time. Choose another time or driver.'
 export const PAYMENT_FIRST_MSG = 'This order isn’t paid yet. Take payment in store, by phone or online before a driver is assigned.'
 
@@ -15,6 +17,8 @@ export function dispatchErrorMessage(error: DbError, fallback = 'Couldn’t save
   if (text.startsWith('driver_inactive:')) return 'That driver isn’t active. Choose another driver.'
   // Drivers don't take payment (140).
   if (text.startsWith('payment_required:')) return PAYMENT_FIRST_MSG
+  // Nothing leaves before the customer accepts the rental agreement (159).
+  if (text.startsWith('agreement_required:')) return AGREEMENT_DRIVER_MSG
   return fallback
 }
 
