@@ -12,10 +12,9 @@ test('the blog home lists every topic with its guides and is linked from the top
   for (const label of ['Hospital Beds', 'Lift Chairs', 'Hoyer Lifts', 'Wheelchairs', 'Rollators', 'Wound Care', 'Compression Stockings', 'Bath Benches', 'Unna Boots']) {
     await expect(page.getByRole('heading', { level: 2, name: label })).toBeVisible()
   }
-  const wheelchairs = page.locator('section#wheelchairs')
-  await expect(wheelchairs.getByRole('link', { name: /min read/ })).toHaveCount(3)
-  // a shop link appears only for topics the catalog carries
-  await expect(wheelchairs.getByRole('link', { name: 'Shop wheelchairs' })).toHaveAttribute('href', '/?q=wheelchair')
+  await expect(page.locator('section#wheelchairs').getByRole('link', { name: /min read/ })).toHaveCount(3)
+  // The blog home is built ahead of time; CI builds before the catalog fixture
+  // runs, so its "Shop ..." links are covered by the topic-matching unit tests.
   await expect(page.locator('section#unna-boots').getByRole('link', { name: 'Shop Unna boots' })).toHaveCount(0)
 })
 
@@ -47,4 +46,18 @@ test('a guide whose item is not in the shop offers a call instead of a product',
   const aside = page.getByRole('complementary', { name: 'About this guide' })
   await expect(aside).toContainText('Questions about unna boots?')
   await expect(aside.getByRole('link', { name: 'Call (516) 367-9030' })).toHaveAttribute('href', 'tel:+15163679030')
+})
+
+// The app-wide loading screen commits the status before the page decides, so an
+// unknown guide shows the not-found page and tells search engines not to index it.
+test('an unknown guide address shows not found and is kept out of search', async ({ page }) => {
+  await page.goto('/blog/not-a-real-guide')
+  await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute('content', /noindex/)
+  await expect(page.getByRole('heading', { level: 1, name: /How to Use/ })).toHaveCount(0)
+})
+
+test('a real guide names its own address for search engines', async ({ page }) => {
+  await page.goto('/blog/how-to-use-a-wheelchair')
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/blog\/how-to-use-a-wheelchair$/)
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0)
 })

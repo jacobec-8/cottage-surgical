@@ -1,25 +1,29 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import BlogArticle from '../../../../screens/shop/blog/BlogArticle'
-import { getAllArticles, getArticle, getTopicProducts, renderMarkdown } from '../../../../lib/blog/posts'
+import { getArticle, getTopicProducts, renderMarkdown } from '../../../../lib/blog/posts'
 import { articleJsonLd } from '../../../../lib/blog/jsonLd'
 import { BLOG_TOPICS, topicForFolder } from '../../../../lib/blog/topics'
 
+// Each guide renders on its first visit (with the live product card), then is
+// cached and refreshed at most once a minute. Nothing is rendered at build
+// time, so a build never depends on the catalog; an unknown slug is a 404.
 export const dynamic = 'force-static'
-export const dynamicParams = false
+export const dynamicParams = true
 export const revalidate = 60
 
 const SITE_URL = (process.env.APP_PUBLIC_URL || 'https://cottagesurgical.com').replace(/\/$/, '')
 
 type BlogArticleRouteProps = { params: Promise<{ slug: string }> }
 
-export function generateStaticParams() {
-  return getAllArticles().map((a) => ({ slug: a.slug }))
+export function generateStaticParams(): { slug: string }[] {
+  return []
 }
 
 export async function generateMetadata({ params }: BlogArticleRouteProps): Promise<Metadata> {
   const article = getArticle((await params).slug)
-  if (!article) return { title: 'Cottage Surgical Blog', robots: { index: false } }
+  // Deciding here, before the page streams, lets the response carry a real 404.
+  if (!article) notFound()
   return {
     title: article.title,
     description: article.description,

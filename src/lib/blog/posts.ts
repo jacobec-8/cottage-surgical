@@ -43,17 +43,19 @@ export function renderMarkdown(source: string): string {
 }
 
 /**
- * Each topic's catalog item, or null when the shop doesn't carry it. A catalog
- * failure is rethrown on purpose: the page rebuild then fails and Next keeps
- * serving the last good page, instead of caching one with no product cards.
+ * Each topic's catalog item, or null when the shop doesn't carry it. During a
+ * live rebuild a catalog failure is rethrown on purpose: the rebuild fails and
+ * Next keeps serving the last good page instead of caching one with no product
+ * cards. At build time there is no earlier page, so the blog builds without
+ * cards and fills them in at its first rebuild a minute later.
  */
 export const getTopicProducts = cache(async (): Promise<ReadonlyMap<string, Product | null>> => {
-  let catalog: Product[]
+  let catalog: Product[] = []
   try {
     catalog = await getPublicCatalog()
   } catch (error) {
     console.error('Blog could not load the catalog for product cards:', error instanceof Error ? error.message : error)
-    throw error
+    if (process.env.NEXT_PHASE !== 'phase-production-build') throw error
   }
   return new Map(BLOG_TOPICS.map((t: BlogTopic) => [t.folder, matchTopicProduct(t, catalog)]))
 })
