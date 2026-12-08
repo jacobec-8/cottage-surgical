@@ -14,6 +14,7 @@ export const INFO_LINKS: readonly HeaderLink[] = [
   { label: 'How It Works', href: '/how-it-works', q: null },
   { label: 'FAQ', href: '/faq', q: null },
   { label: 'Return Policy', href: '/return-policy', q: null },
+  { label: 'Blog', href: '/blog', q: null },
 ]
 
 /** Where the top bar search goes. No words and no category just opens the catalog search. */

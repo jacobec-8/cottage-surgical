@@ -15,6 +15,7 @@ const INFO = [
   { label: 'Equipment', to: '/' },
   { label: 'How It Works', to: '/how-it-works' },
   { label: 'FAQ', to: '/faq' },
+  { label: 'Blog', to: '/blog' },
   { label: 'Return Policy', to: '/return-policy' },
   { label: 'Rental Agreement', to: '/rental-agreement' },
   { label: 'Staff Portal', to: '/admin-login' },
