@@ -23,7 +23,7 @@ export function GuideAskCard({ slug, title, questions }: GuideAskProps) {
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-600 text-white"><Sparkles size={17} aria-hidden="true" /></span>
         <h2 id="guide-ask-title" className="text-base font-extrabold text-navy">Ask about your situation</h2>
       </div>
-      <p className="text-sm text-slate-700">Tell Ask Cottage about the person you care for and your home. Answers come from this guide and what we have in stock.</p>
+      <p className="text-sm text-slate-700">Answers from this guide and what we have in stock.</p>
       <div className="flex flex-wrap gap-1.5">
         {questions.map((q) => (
           <button key={q} type="button" onClick={() => askAboutGuide(q)}

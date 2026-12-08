@@ -24,7 +24,7 @@ test('an article shows its guide, the live product, FAQs and search tags', async
   await expect(page).toHaveTitle(/How to Use a Wheelchair/)
 
   const aside = page.getByRole('complementary', { name: 'About this guide' })
-  await expect(aside.getByRole('navigation', { name: 'On this page' })).toBeVisible()
+  await expect(aside.locator('summary[aria-label="On this page"]')).toBeVisible()
   await expect(aside.getByRole('link', { name: 'Playwright Wheelchair' })).toHaveAttribute('href', '/product/playwright-wheelchair')
   await expect(aside).toContainText('$125')
 
