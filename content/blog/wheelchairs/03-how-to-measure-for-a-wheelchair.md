@@ -6,6 +6,7 @@ primary_keyword: "how to measure for a wheelchair"
 secondary_keywords: ["wheelchair seat width", "wheelchair size chart", "wheelchair accessible home", "wheelchair ramp slope"]
 search_intent: "informational"
 product: "Wheelchairs"
+ask_questions: ["How do I know if the chair is too wide for my mom?", "Will a wheelchair fit through our bathroom door?", "How steep can our front entry ramp be?"]
 ---
 
 # How to Measure for a Wheelchair and Get Your Home Ready

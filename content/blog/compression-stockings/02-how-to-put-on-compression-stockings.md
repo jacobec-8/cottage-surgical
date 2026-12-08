@@ -6,6 +6,7 @@ primary_keyword: "how to put on compression stockings"
 secondary_keywords: ["compression stocking donning aid", "how to measure for compression stockings", "putting on compression socks for elderly", "how to wash compression stockings"]
 search_intent: "informational"
 product: "Compression stockings"
+ask_questions: ["My hands are stiff. What makes stockings easier?", "When in the day should I put them on?", "Can I put lotion on before I put them on?"]
 ---
 
 # How to Put On Compression Stockings (Without the Wrestling Match)

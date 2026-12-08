@@ -6,6 +6,7 @@ primary_keyword: "ted hose vs compression stockings"
 secondary_keywords: ["anti-embolism stockings", "compression stockings after surgery", "what are ted hose", "compression stockings for travel"]
 search_intent: "informational"
 product: "Compression stockings"
+ask_questions: ["Which should my dad wear after his surgery?", "What do I wear for a long flight?", "Can I wear TED hose to bed?"]
 ---
 
 # TED Hose vs Compression Stockings: Which One Do You Need?

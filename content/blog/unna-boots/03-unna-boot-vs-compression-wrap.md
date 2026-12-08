@@ -6,6 +6,7 @@ primary_keyword: "unna boot vs compression wrap"
 secondary_keywords: ["multi-layer compression bandage", "venous leg ulcer compression", "compression after leg ulcer heals", "four-layer compression wrap"]
 search_intent: "informational"
 product: "Unna boot"
+ask_questions: ["Why did my clinic switch my dad's boot to a wrap?", "Do I still need stockings once my leg heals?", "Can I just wear stockings instead of a wrap?"]
 ---
 
 # Unna Boot vs Compression Wrap vs Compression Stockings

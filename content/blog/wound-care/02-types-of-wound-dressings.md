@@ -6,6 +6,7 @@ primary_keyword: "types of wound dressings"
 secondary_keywords: ["foam vs hydrocolloid dressing", "alginate dressing uses", "hydrogel dressing", "silver wound dressing"]
 search_intent: "informational"
 product: "Wound care supplies"
+ask_questions: ["Foam or hydrocolloid for my dad's leg wound?", "Can she keep her dressing on in the shower?", "Why would my nurse change my mom's dressing type?"]
 ---
 
 # Types of Wound Dressings and What Each One Does

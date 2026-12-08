@@ -6,6 +6,7 @@ primary_keyword: "how to use a tub transfer bench"
 secondary_keywords: ["tub transfer bench setup", "transfer bench after hip surgery", "shower curtain with transfer bench", "getting into the bathtub safely"]
 search_intent: "informational"
 product: "Bath benches"
+ask_questions: ["How do I keep the floor dry when she showers?", "Can he use a bench right after a hip replacement?", "Is it safe for me to bathe on the bench alone?"]
 ---
 
 # How to Use a Tub Transfer Bench: Setup and Step-by-Step Transfers

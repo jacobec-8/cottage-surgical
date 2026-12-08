@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { Phone } from 'lucide-react'
 import ShopHeader from '../../../components/shop/ShopHeader'
 import ShopFooter from '../../../components/shop/ShopFooter'
 import type { Article } from '../../../lib/blog/parse'
@@ -10,6 +9,7 @@ import ArticleFaq from './ArticleFaq'
 import ArticleProduct, { productHref } from './ArticleProduct'
 import ArticleToc from './ArticleToc'
 import OrderBand from './OrderBand'
+import { GuideAskBarButton, GuideAskCard } from './GuideAsk'
 
 export type ArticleHtml = {
   readonly lead: string
@@ -72,6 +72,7 @@ export default function BlogArticle({ article, html, topic, product, related, re
         <aside aria-label="About this guide" className="hidden lg:grid gap-[18px] content-start sticky top-[140px] self-start max-h-[calc(100vh-160px)] overflow-y-auto [scrollbar-width:thin]">
           <ArticleToc entries={article.toc} variant="side" />
           <ArticleProduct product={product} topic={topic} />
+          <GuideAskCard slug={article.slug} title={article.title} questions={article.askQuestions} />
         </aside>
       </div>
 
@@ -88,12 +89,12 @@ export default function BlogArticle({ article, html, topic, product, related, re
         )}
       </section>
 
-      {/* The right side stays clear for the shop's "Ask Cottage" button. */}
-      <div className="md:hidden fixed inset-x-0 bottom-0 z-20 bg-white border-t border-slate-200 shadow-[0_-6px_16px_rgba(15,30,60,0.08)] pl-3 pr-[164px] pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom,0px))] grid grid-cols-[1fr_auto] gap-2">
+      {/* On guides the floating Ask Cottage button is hidden on phones; this bar opens it instead. */}
+      <div className="md:hidden fixed inset-x-0 bottom-0 z-20 bg-white border-t border-slate-200 shadow-[0_-6px_16px_rgba(15,30,60,0.08)] px-3 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom,0px))] grid grid-cols-2 gap-2">
         {href
           ? <Link href={href} className="text-center font-bold text-sm px-2 py-2.5 rounded-lg bg-terracotta text-white whitespace-nowrap">View equipment</Link>
           : <Link href="/" className="text-center font-bold text-sm px-2 py-2.5 rounded-lg bg-terracotta text-white whitespace-nowrap">Shop equipment</Link>}
-        <a href="tel:+15163679030" aria-label="Call us at (516) 367-9030" title="Call us" className="grid place-items-center w-11 rounded-lg border-[1.5px] border-navy text-navy"><Phone size={18} /></a>
+        <GuideAskBarButton />
       </div>
       <ShopFooter />
     </div>

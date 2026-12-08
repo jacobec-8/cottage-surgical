@@ -6,6 +6,7 @@ primary_keyword: "types of hospital beds for home use"
 secondary_keywords: ["semi-electric vs full-electric hospital bed", "hospital bed mattress types", "alternating pressure mattress", "low hospital bed"]
 search_intent: "informational"
 product: "Hospital bed"
+ask_questions: ["Do I need a full-electric bed if I'm her only caregiver?", "Does my mom need a special mattress?", "Are bed rails safe for my dad?"]
 ---
 
 # Types of Hospital Beds for Home Use, Explained

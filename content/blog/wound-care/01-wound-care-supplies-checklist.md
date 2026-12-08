@@ -6,6 +6,7 @@ primary_keyword: "wound care supplies list"
 secondary_keywords: ["home wound care kit", "wound dressing supplies", "wound care supplies near me", "what supplies do I need for wound care"]
 search_intent: "informational"
 product: "Wound care supplies"
+ask_questions: ["What basic supplies do I need for my dad's wound?", "Can I use regular bandages on my mom's wound?", "How much should I keep on hand at home?"]
 ---
 
 # Wound Care Supplies List: What to Keep at Home

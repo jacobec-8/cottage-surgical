@@ -6,6 +6,7 @@ primary_keyword: "hoyer lift home setup"
 secondary_keywords: ["patient lift at home", "hoyer lift under bed clearance", "hoyer lift on carpet", "preparing home for patient lift"]
 search_intent: "informational"
 product: "Hoyer lift"
+ask_questions: ["Will a Hoyer lift fit under our bed?", "Can the lift roll on our carpet?", "Can I move my mom from room to room with it?"]
 ---
 
 # Hoyer Lift Home Setup: Getting the Room Ready for a Patient Lift

@@ -36,6 +36,9 @@ function item(p: Product): CatalogItem {
     stock: p.in_stock === true ? 'in-stock' : p.in_stock === false ? 'out-of-stock' : 'unknown' }
 }
 
+/** One public catalog item as the chat shows it (also used by the guide chat's server route). */
+export function toCatalogItem(p: Product): CatalogItem { return item(p) }
+
 /** Responses can only contain actual public catalog data and existing product routes. */
 export function answerCatalogQuestion(message: string, products: Product[], previous = EMPTY_CONTEXT, currentHandle?: string): CatalogReply {
   const lower = normalize(message)

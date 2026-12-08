@@ -6,6 +6,7 @@ primary_keyword: "how to use a hoyer lift"
 secondary_keywords: ["hoyer lift transfer bed to chair", "patient lift instructions", "hoyer lift safety", "mechanical lift for caregivers"]
 search_intent: "informational"
 product: "Hoyer lift"
+ask_questions: ["Is a Hoyer lift right if she can't stand at all?", "Can I do transfers on my own?", "Should the wheels be locked while I lift him?"]
 ---
 
 # How to Use a Hoyer Lift: A Step-by-Step Guide for Family Caregivers

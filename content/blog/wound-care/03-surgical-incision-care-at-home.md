@@ -6,6 +6,7 @@ primary_keyword: "surgical incision care at home"
 secondary_keywords: ["incision infection signs", "how to clean a surgical incision", "showering after surgery incision", "steri-strips care"]
 search_intent: "informational"
 product: "Wound care supplies"
+ask_questions: ["Should I cover my incision or let it air out?", "Is itching around my incision normal?", "What supplies do I need before I get home?"]
 ---
 
 # Surgical Incision Care at Home: A Guide for the First Weeks

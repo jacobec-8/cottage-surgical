@@ -6,6 +6,7 @@ primary_keyword: "how to use a hospital bed at home"
 secondary_keywords: ["hospital bed hand control", "how to move someone up in bed", "hospital bed height for getting out", "hospital bed rails safety"]
 search_intent: "informational"
 product: "Hospital bed"
+ask_questions: ["How do I stop my dad sliding down in bed?", "Should the rails stay up all night?", "What if the power goes out with her in the bed?"]
 ---
 
 # How to Use a Hospital Bed at Home: A Practical Guide for Caregivers

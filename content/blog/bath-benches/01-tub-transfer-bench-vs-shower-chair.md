@@ -6,6 +6,7 @@ primary_keyword: "tub transfer bench vs shower chair"
 secondary_keywords: ["shower chair for elderly", "bath bench", "tub transfer bench", "shower stool"]
 search_intent: "informational"
 product: "Bath benches"
+ask_questions: ["Which seat works if my mom can't step over the tub wall?", "Will a bench work in our walk-in shower?", "Does the bench face the faucet or the back wall?"]
 ---
 
 # Tub Transfer Bench vs Shower Chair: Which Is Right for Your Bathroom?

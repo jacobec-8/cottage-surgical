@@ -6,6 +6,7 @@ primary_keyword: "rollator vs walker"
 secondary_keywords: ["walker with wheels", "rollator walker with seat", "front-wheeled walker", "walker vs cane"]
 search_intent: "informational"
 product: "Rollators"
+ask_questions: ["Should I get a rollator or a walker after my hip surgery?", "Is a rollator too unsteady for my dad?", "When does my mom need more than a cane?"]
 ---
 
 # Rollator vs Walker: Choosing the Right Support
