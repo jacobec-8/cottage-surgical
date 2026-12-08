@@ -4,6 +4,8 @@
 //   Pickup:   get it ready → take payment at the counter → hand it over → done.
 // The database holds the same order (140): no driver and no hand-over unpaid.
 
+import { orderTone } from './status.ts'
+
 export type FlowStep = 'ready' | 'pay' | 'schedule' | 'handover' | 'done'
 export type FlowMethod = 'delivery' | 'pickup'
 
@@ -64,4 +66,10 @@ export function nextStepLabel(o: FlowOrder): string | null {
   const method = flowMethod(o)
   if (!step || step === 'done' || !method) return null
   return FLOW_STEPS[method].find((s) => s.key === step)?.label ?? null
+}
+
+/** The step left on an order row that is waiting on staff; null for rows with nothing to do, and for refunded orders. */
+export function waitingStepLabel(o: FlowOrder): string | null {
+  if (o.payment_status === 'refunded') return null
+  return orderTone(o) === 'yellow' ? nextStepLabel(o) : null
 }

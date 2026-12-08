@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { statusClass, statusLabel, TONE_PILL, type Tone } from '../../lib/status'
 import { orderPaymentState, paymentStateLabel, sourceLabel } from './format'
 
@@ -43,4 +44,13 @@ export function PaymentBadge({
 export function UnallocatedBadge({ count }: { count: number }) {
   if (count <= 0) return null
   return <span className={`${PILL} ${TONE_PILL.yellow}`}>{count} unallocated</span>
+}
+
+/** "Next: Take payment" on a row that is waiting on staff; the same pill on requests and orders. */
+export function NextStepPill({ label }: { label: string }) {
+  return (
+    <span className="inline-flex items-center gap-0.5 rounded-full bg-blue-600 px-2.5 py-1 text-xs font-medium text-white">
+      Next: {label} <ChevronRight size={13} />
+    </span>
+  )
 }

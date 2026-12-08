@@ -1,43 +1,47 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
+import { Fragment, useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { useQuery } from '@tanstack/react-query'
 import { AlertCircle, Loader2, RefreshCw, Search } from 'lucide-react'
-import { supabase } from '../lib/supabase'
 import { useStripeReconcile } from '../lib/useStripeReconcile'
-import { ORDER_LIST_SELECT, type Order } from './orders/types'
+import type { Order } from './orders/types'
 import OrderCard from './orders/OrderCard'
 import UnpaidRow from './orders/UnpaidRow'
-import { TONE_TAB, type Tone } from '../lib/status'
 import OrderDetailPanel from './orders/OrderDetailPanel'
+import { useOrderLists } from './orders/useOrderLists'
 import { useSchedulePickup } from './orders/useSchedulePickup'
 import { useSelectedOrder } from './orders/useSelectedOrder'
 import { useLocationScope } from '../contexts/LocationContext'
 import { matchesOrderSearch } from './orders/format'
+import { chipClass, groupActive, landingTab, listTabs, shownCount, tabOf, visibleTab, type ListTab } from './orders/listTabs'
 import { useStaffModuleAccess } from '../lib/useStaffModuleAccess'
 import NewRequests, { RequestPanelActions } from './requests/NewRequests'
 import { useRequests } from './requests/useRequests'
 
-/** Confirmed / in-progress work — excludes requests and unpaid checkouts; cancelled has its own tab. */
-const TAB_TONE: Partial<Record<string, Tone>> = { requests: 'yellow', unpaid: 'yellow', open: 'green', scheduled: 'blue', pickup_scheduled: 'blue' }
-const WORK_TABS = ['all', 'open', 'scheduled', 'pickup_scheduled', 'closed', 'cancelled'] as const
-type Tab = (typeof WORK_TABS)[number] | 'unpaid' | 'requests'
-/** `/orders?filter=requests` (and the old /requests page) opens on new requests. */
-const REQUESTS_FILTER = 'requests'
-const OPEN_RENTAL_STATUSES = new Set(['open', 'active', 'overdue'])
+type WorkTab = Exclude<ListTab, 'requests' | 'unpaid'>
+const GROUP_HEADING = 'mb-2 flex items-baseline gap-1.5 text-[13px] font-semibold text-slate-600'
 
 export default function Orders() {
   const { selectedLocationId } = useLocationScope()
   const params = useSearchParams()
-  const [tab, setTab] = useState<Tab>(params.get('filter') === REQUESTS_FILTER ? 'requests' : 'all')
+  const [picked, setPicked] = useState<ListTab | null>(null)
+  const [landing, setLanding] = useState<ListTab | null>(null)
   // Staff module switches: order work and requests can be turned on separately.
   const access = useStaffModuleAccess()
   const canOrders = access.canAccess('orders')
   const canRequests = access.canAccess('requests')
   const requests = useRequests(selectedLocationId, canRequests)
-  // Without the Orders switch, staff with Requests see only the requests.
-  const view: Tab = canOrders ? tab : 'requests'
+  // The opening tab is chosen once, from a fresh answer about requests: one arriving later lights its chip without moving the list.
+  const landingReady = !access.loadingAccess && (!canRequests || requests.isSettled)
+  if (landing === null && landingReady) {
+    setLanding(landingTab({
+      canOrders, canRequests, filter: params.get('filter'),
+      requestsWaiting: requests.rows.length, requestsFailed: Boolean(requests.loadError),
+    }))
+  }
+  const tabs = listTabs({ canOrders, canRequests })
+  // Without the Orders switch, staff with Requests see only the requests; a tab whose switch goes off gives way to the first one left.
+  const view = visibleTab(canOrders ? picked ?? landing : 'requests', tabs)
   const [actionMsg, setActionMsg] = useState('')
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useSelectedOrder()
@@ -46,80 +50,38 @@ export default function Orders() {
   const reconcile = useStripeReconcile()
   const schedulePickup = useSchedulePickup(setActionMsg)
 
-  const work = useQuery({
-    queryKey: ['orders', selectedLocationId],
-    enabled: canOrders,
-    staleTime: 0,
-    refetchInterval: 15_000,
-    refetchIntervalInBackground: true,
-    queryFn: async () => {
-      let query = supabase
-        .from('rental_orders')
-        .select(ORDER_LIST_SELECT)
-        .not('status', 'in', '(requested,pending_payment)')
-        .order('created_at', { ascending: false })
-      if (selectedLocationId) query = query.eq('location_id', selectedLocationId)
-      const { data, error } = await query.overrideTypes<Order[], { merge: false }>()
-      if (error) throw error
-      return data
-    },
-  })
-
-  const unpaid = useQuery({
-    queryKey: ['pending_payments', selectedLocationId],
-    enabled: canOrders,
-    staleTime: 0,
-    refetchInterval: 15_000,
-    refetchIntervalInBackground: true,
-    queryFn: async () => {
-      let query = supabase
-        .from('rental_orders')
-        .select(ORDER_LIST_SELECT)
-        .eq('status', 'pending_payment')
-        .order('created_at', { ascending: false })
-      if (selectedLocationId) query = query.eq('location_id', selectedLocationId)
-      const { data, error } = await query.overrideTypes<Order[], { merge: false }>()
-      if (error) throw error
-      return data
-    },
-  })
+  const { work, unpaid } = useOrderLists(selectedLocationId, canOrders)
 
   // Search narrows every tab, including its count.
   const workRows = useMemo(() => (work.data ?? []).filter((o) => matchesOrderSearch(o, search)), [work.data, search])
   const unpaidRows = useMemo(() => (unpaid.data ?? []).filter((o) => matchesOrderSearch(o, search)), [unpaid.data, search])
   const requestRows = useMemo(() => requests.rows.filter((r) => matchesOrderSearch(r, search)), [requests.rows, search])
-  const counts = useMemo(() => {
-    // "All" = live work; cancelled orders only count under their own tab.
-    const live = workRows.filter((o) => o.status !== 'cancelled')
-    const c: Record<string, number> = { all: live.length, unpaid: unpaidRows.length, requests: requestRows.length }
-    for (const o of workRows) {
-      const group = OPEN_RENTAL_STATUSES.has(o.status) ? 'open' : o.status
-      c[group] = (c[group] ?? 0) + 1
-    }
-    return c
-  }, [workRows, unpaidRows, requestRows])
+  // One tab, one list: every order sits under exactly one tab.
+  const byTab = useMemo((): Record<WorkTab, Order[]> => ({
+    active: workRows.filter((o) => tabOf(o.status) === 'active'),
+    closed: workRows.filter((o) => tabOf(o.status) === 'closed'),
+    cancelled: workRows.filter((o) => tabOf(o.status) === 'cancelled'),
+  }), [workRows])
+  const counts: Record<ListTab, number> = {
+    requests: requestRows.length,
+    active: byTab.active.length,
+    closed: byTab.closed.length,
+    cancelled: byTab.cancelled.length,
+    unpaid: unpaidRows.length,
+  }
 
-  const shown = view === 'requests' ? []
-    : view === 'unpaid'
-    ? unpaidRows
-    : workRows.filter((o) => (
-        view === 'all' ? o.status !== 'cancelled'
-          : view === 'open' ? OPEN_RENTAL_STATUSES.has(o.status)
-            : o.status === view
-      ))
+  const shown = view === null || view === 'requests' ? [] : view === 'unpaid' ? unpaidRows : byTab[view]
+  // Active is read under its Open, Scheduled and Pickup headings; the other tabs are one plain list.
+  const sections = view === 'active' ? groupActive(shown) : shown.length > 0 ? [{ id: view, label: '', rows: shown }] : []
 
-  const isLoading = view === 'requests' ? false : view === 'unpaid' ? unpaid.isLoading : work.isLoading
-  const error = view === 'requests' ? null : view === 'unpaid' ? unpaid.error : work.error
+  // No tab yet means the opening tab is still being chosen (unless this login has no tabs at all).
+  const isLoading = view === null ? tabs.length > 0 || access.loadingAccess
+    : view === 'requests' ? false : view === 'unpaid' ? unpaid.isLoading : work.isLoading
+  const error = view === null || view === 'requests' ? null : view === 'unpaid' ? unpaid.error : work.error
 
-  const tabs: { id: Tab; label: string }[] = [
-    ...(canOrders ? [{ id: 'all' as Tab, label: 'all' }] : []),
-    ...(canRequests ? [{ id: 'requests' as Tab, label: 'requests' }] : []),
-    ...(canOrders ? [
-      ...WORK_TABS.filter((t) => t !== 'all').map((t) => ({ id: t as Tab, label: t === 'pickup_scheduled' ? 'pickup' : t })),
-      { id: 'unpaid' as Tab, label: 'unpaid' },
-    ] : []),
-  ]
-  const showRequests = canRequests && (view === 'all' || view === 'requests')
+  const showRequests = canRequests && view === 'requests'
+  // Requests that fail to load say so on every tab, not only their own.
+  const requestsDown = canRequests && view !== 'requests' && Boolean(requests.loadError)
 
   const promoted = reconcile.data?.promoted ?? 0
   const closePanel = useCallback(() => setSelected(null), [setSelected])
@@ -128,7 +90,7 @@ export default function Orders() {
     <div>
       <h2 className="sr-only">Orders</h2>
       <p className="text-slate-500 text-sm mb-5">
-        New website requests are pinned at the top; open one to take its next step. Open includes approved rentals awaiting delivery and rentals currently out.
+        New website requests are under Requests, which opens first while any are waiting; open one to take its next step. Open includes approved rentals awaiting delivery and rentals currently out.
         Use Schedule pickup to queue a return on the Delivery board. Unpaid checkouts stay under Unpaid.
       </p>
 
@@ -143,19 +105,18 @@ export default function Orders() {
           className="w-full rounded-lg border border-slate-300 py-2.5 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
       </label>
 
-      <div className="flex gap-1 mb-4 flex-wrap">
+      <div className="flex gap-1 mb-4 flex-wrap items-center">
         {tabs.map((t) => {
-          const n = counts[t.id] ?? 0
-          const active = view === t.id
-          // Colored while they hold something, so a waiting request or unpaid checkout stands out.
-          const tone = TAB_TONE[t.id] ?? 'gray'
-          const cls = active ? TONE_TAB[tone].active : n > 0 ? `${TONE_TAB[tone].idle} font-medium` : TONE_TAB.gray.idle
-          const countCls = active ? 'opacity-80' : 'opacity-70'
+          const chosen = view === t.id
+          const n = shownCount(t.id, counts[t.id])
           return (
-            <button key={t.id} onClick={() => setTab(t.id)} className={`px-3 py-1.5 text-sm rounded-lg capitalize ${cls}`}>
-              {t.label}{' '}
-              {n ? <span className={countCls}>· {n}</span> : null}
-            </button>
+            <Fragment key={t.id}>
+              {t.dividerBefore && <span aria-hidden="true" className="mx-2 h-5 w-px bg-slate-300" />}
+              <button type="button" aria-pressed={chosen} onClick={() => setPicked(t.id)}
+                className={`px-3 py-1.5 text-sm rounded-lg ${chipClass(t.id, { selected: chosen, count: counts[t.id] })}`}>
+                {t.label}{n !== null && <span className="opacity-80"> · {n}</span>}
+              </button>
+            </Fragment>
           )
         })}
       </div>
@@ -168,7 +129,7 @@ export default function Orders() {
               <p className="font-medium">Unpaid or unconfirmed checkouts</p>
               <p className="mt-0.5 text-amber-800/90">
                 Abandoned carts stay here. If a customer paid but closed the browser, use{' '}
-                <strong>Verify payment</strong> (or wait for the automatic sweep) — paid orders move to New requests at the top of Orders.
+                <strong>Verify payment</strong> (or wait for the automatic sweep) — paid orders move to Requests.
                 Do not fulfill from this list until payment is confirmed.
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-amber-800/80">
@@ -198,36 +159,45 @@ export default function Orders() {
         </div>
       )}
 
+      {requestsDown && <div role="alert" className="mb-3 text-sm text-red-600">Couldn’t load requests. Please try again.</div>}
+
       {showRequests && (
         <NewRequests requests={{ ...requests, rows: requestRows }} selected={selected} onOpen={setSelected} showEmpty={view === 'requests'} />
       )}
 
-      {showRequests && view === 'all' && <h3 className="mb-3 text-base font-semibold text-slate-900">All orders</h3>}
-
       {isLoading && <div className="text-slate-500">Loading…</div>}
       {error && <div className="text-red-600 text-sm">Couldn’t load orders. Please try again.</div>}
-      {view !== 'requests' && !isLoading && !error && shown.length === 0 && (
+      {view !== null && view !== 'requests' && !isLoading && !error && shown.length === 0 && (
         <div className="text-slate-500 text-sm">
           {search.trim() ? 'No orders match this search.' : view === 'unpaid' ? 'No unpaid checkouts right now.' : 'No orders here yet.'}
         </div>
       )}
 
-      <div className="space-y-2">
-        {shown.map((o) =>
-          view === 'unpaid' ? (
-            <UnpaidRow key={o.id} o={o} onOpen={setSelected} />
-          ) : (
-            <OrderCard
-              key={o.id}
-              o={o}
-              selected={selected === o.id}
-              onOpen={setSelected}
-              // No home address (e.g. collected in store): the panel asks for one first.
-              onSchedulePickup={(id) => (o.address_line1 ? schedulePickup.mutate({ orderId: id }) : setSelected(id))}
-              pickupPending={schedulePickup.isPending && schedulePickup.variables?.orderId === o.id}
-            />
-          ),
-        )}
+      <div className="space-y-5">
+        {sections.map((section) => (
+          <div key={section.id}>
+            {section.label && (
+              <h3 className={GROUP_HEADING}>{section.label} <span className="font-normal text-slate-400">{section.rows.length}</span></h3>
+            )}
+            <div className="space-y-2">
+              {section.rows.map((o) =>
+                view === 'unpaid' ? (
+                  <UnpaidRow key={o.id} o={o} onOpen={setSelected} />
+                ) : (
+                  <OrderCard
+                    key={o.id}
+                    o={o}
+                    selected={selected === o.id}
+                    onOpen={setSelected}
+                    // No home address (e.g. collected in store): the panel asks for one first.
+                    onSchedulePickup={(id) => (o.address_line1 ? schedulePickup.mutate({ orderId: id }) : setSelected(id))}
+                    pickupPending={schedulePickup.isPending && schedulePickup.variables?.orderId === o.id}
+                  />
+                ),
+              )}
+            </div>
+          </div>
+        ))}
       </div>
 
       {selected && (

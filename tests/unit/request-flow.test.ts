@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { flowMethod, nextStep, nextStepLabel, type FlowOrder } from '../../src/lib/requestFlow.ts'
+import { flowMethod, nextStep, nextStepLabel, waitingStepLabel, type FlowOrder } from '../../src/lib/requestFlow.ts'
 
 const order = (over: Partial<FlowOrder>): FlowOrder => ({ status: 'requested', payment_status: 'unpaid', fulfillment_method: 'delivery', deliveries: [], ...over })
 const outbound = (status: string) => ({ leg_type: 'delivery', requires_driver: true, status })
@@ -39,4 +39,19 @@ test('closed, cancelled and unpaid online checkouts have no flow', () => {
   for (const status of ['closed', 'cancelled', 'pending_payment']) assert.equal(nextStep(order({ status })), null, status)
   assert.equal(nextStep(order({ fulfillment_method: null })), null)
   assert.equal(flowMethod(order({ fulfillment_method: null, deliveries: [counter('pending')] })), 'pickup')
+})
+
+test('an order row waiting on staff names the step that is left', () => {
+  assert.equal(waitingStepLabel(order({ status: 'open', payment_status: 'paid', deliveries: [outbound('pending')] })), 'Schedule and assign a driver')
+  assert.equal(waitingStepLabel(order({ status: 'open', deliveries: [outbound('pending')] })), 'Take payment')
+  assert.equal(waitingStepLabel(order({ status: 'active', payment_status: 'not_paid', deliveries: [outbound('completed')] })), 'Take payment', 'out but unpaid')
+  assert.equal(waitingStepLabel(order({ fulfillment_method: 'pickup', status: 'open', payment_status: 'paid', deliveries: [counter('scheduled')] })), 'Hand it over')
+})
+
+test('rows with nothing left for staff carry no next step', () => {
+  assert.equal(waitingStepLabel(order({ status: 'scheduled', payment_status: 'paid', deliveries: [outbound('scheduled')] })), null)
+  assert.equal(waitingStepLabel(order({ status: 'active', payment_status: 'paid', deliveries: [outbound('completed')] })), null)
+  assert.equal(waitingStepLabel(order({ status: 'closed', payment_status: 'paid' })), null)
+  assert.equal(waitingStepLabel(order({ status: 'cancelled' })), null)
+  assert.equal(waitingStepLabel(order({ status: 'active', payment_status: 'refunded', deliveries: [outbound('completed')] })), null, 'a refunded order is never asked to pay again')
 })

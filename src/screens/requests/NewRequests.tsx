@@ -10,7 +10,7 @@ type Requests = ReturnType<typeof useRequests>
 type Kind = 'delivery' | 'pickup'
 
 /**
- * New storefront requests, pinned at the top of Orders so they can't be
+ * New storefront requests, on the Requests tab of Orders (which opens first while any wait) so they can't be
  * missed, split into Delivery and Pickup. Each card says its next step;
  * opening it walks staff through that step (RequestFlow). Decline cancels.
  * Renders nothing when there is nothing waiting.

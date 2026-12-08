@@ -90,6 +90,8 @@ export function useRequests(locationId: string | null, enabled: boolean) {
   return {
     rows: list.data ?? [],
     isLoading: list.isLoading,
+    /** A fresh answer since this screen opened (rows or a failure), not just what was cached; true when offline, where none is coming. */
+    isSettled: list.isFetchedAfterMount || list.fetchStatus === 'paused',
     loadError: list.error,
     error,
     note,

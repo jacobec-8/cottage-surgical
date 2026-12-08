@@ -20,7 +20,7 @@ const STAFF = BACKOFFICE_ROLES
 const WORKSPACES: readonly Workspace[] = [
   {
     id: 'orders', label: 'Orders', tabs: [
-      // New requests live at the top of Orders: either switch opens it, and the badge counts both.
+      // New requests live on the Requests tab of Orders: either switch opens it, and the badge counts both.
       { to: '/orders', label: 'Orders', roles: STAFF, module: ['orders', 'requests'], badge: 'orders_and_requests' },
       { to: '/new-order', label: 'New Order', roles: STAFF, module: 'new_order' },
     ],
