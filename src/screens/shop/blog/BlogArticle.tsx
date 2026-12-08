@@ -69,10 +69,14 @@ export default function BlogArticle({ article, html, topic, product, related, re
             {article.disclaimer && <p className="blog-disclaimer">{article.disclaimer}</p>}
           </div>
         </article>
-        <aside aria-label="About this guide" className="hidden lg:grid gap-[18px] content-start sticky top-[140px] self-start max-h-[calc(100vh-160px)] overflow-y-auto [scrollbar-width:thin]">
-          <ArticleToc entries={article.toc} variant="side" />
-          <ArticleProduct product={product} topic={topic} />
-          <GuideAskCard slug={article.slug} title={article.title} questions={article.askQuestions} />
+        {/* Pinned beside the article: "On this page" as one line (it opens into the
+            list), then the equipment and the ask box, so the purchase is always in view. */}
+        <aside aria-label="About this guide" className="hidden lg:block">
+          <div data-testid="guide-pinned" className="sticky top-[140px] grid gap-4 max-h-[calc(100vh-160px)] overflow-y-auto [scrollbar-width:thin]">
+            <ArticleToc entries={article.toc} variant="side" />
+            <ArticleProduct product={product} topic={topic} />
+            <GuideAskCard slug={article.slug} title={article.title} questions={article.askQuestions} />
+          </div>
         </aside>
       </div>
 

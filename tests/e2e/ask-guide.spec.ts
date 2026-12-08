@@ -26,10 +26,13 @@ test('a starter question opens the chat on this guide and shows the answer with 
   const side = page.getByRole('complementary', { name: 'About this guide' })
   const card = side.getByRole('region', { name: 'Ask about your situation' })
   await expect(card).toBeVisible()
-  // the side column runs On this page, the equipment, then the ask box
-  const order = await side.locator(':scope > *').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? el.querySelector('h2')?.textContent ?? el.textContent?.slice(0, 30)))
-  expect(order[0]).toBe('On this page')
-  expect(order.at(-1)).toBe('Ask about your situation')
+  // On this page (one line), the equipment and the ask box are pinned together, in that order
+  const pinned = side.getByTestId('guide-pinned')
+  const parts = await pinned.locator(':scope > *').evaluateAll((els) => els.map((el) => el.querySelector('summary')?.getAttribute('aria-label') ?? el.querySelector('h2,b')?.textContent ?? ''))
+  expect(parts).toEqual(['On this page', 'The equipment in this guide', 'Ask about your situation'])
+  await expect(pinned.getByText('The equipment in this guide')).toBeVisible()
+  await expect(pinned.getByRole('region', { name: 'Ask about your situation' })).toBeVisible()
+  expect(await pinned.evaluate((el) => getComputedStyle(el).position)).toBe('sticky')
 
   const question = card.getByRole('button').first()
   const questionText = (await question.textContent()) ?? ''
@@ -86,4 +89,20 @@ test.describe('on a phone', () => {
     await chat.getByRole('button', { name: 'Close equipment assistant' }).click()
     await expect(page.getByRole('button', { name: 'Ask about this' })).toBeFocused()
   })
+})
+
+test('in a long guide the equipment and the ask box are in view from the top and deep down', async ({ page }) => {
+  await page.goto('/blog/how-to-use-a-hospital-bed')
+  const pinned = page.getByTestId('guide-pinned')
+  const toc = pinned.locator('summary[aria-label="On this page"]')
+  // at the top of the page the equipment is already showing, right under the one-line contents
+  await expect(pinned.getByText('The equipment in this guide')).toBeInViewport()
+  // deep in the article the column is pinned: the button and the ask box are in view
+  await page.evaluate(() => window.scrollTo(0, 3000))
+  await expect(pinned.getByRole('link', { name: 'View equipment' })).toBeInViewport()
+  await expect(pinned.getByRole('heading', { name: 'Ask about your situation' })).toBeInViewport()
+  // the one line names the section being read and opens into the full list
+  await expect(toc).not.toContainText('Know your hand control')
+  await toc.click()
+  await expect(pinned.getByRole('navigation', { name: 'On this page' }).getByRole('link')).toHaveCount(11)
 })
