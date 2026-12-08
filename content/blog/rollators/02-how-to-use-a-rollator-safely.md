@@ -6,6 +6,7 @@ primary_keyword: "how to use a rollator"
 secondary_keywords: ["rollator handle height", "rollator brakes", "rollator seat safety", "rollator curbs"]
 search_intent: "informational"
 product: "Rollators"
+ask_questions: ["How high should I set my rollator handles?", "Can my husband push me while I sit on it?", "How do I get it over a curb?"]
 ---
 
 # How to Use a Rollator Safely, Step by Step

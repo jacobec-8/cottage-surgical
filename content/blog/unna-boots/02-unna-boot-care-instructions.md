@@ -6,6 +6,7 @@ primary_keyword: "unna boot care instructions"
 secondary_keywords: ["how to shower with an unna boot", "unna boot itching", "how long does an unna boot stay on", "unna boot warning signs"]
 search_intent: "informational"
 product: "Unna boot"
+ask_questions: ["How do I shower with an Unna boot on?", "My boot itches badly. What can I do?", "How high should I prop my leg up?"]
 ---
 
 # Unna Boot Care Instructions: A Day-to-Day Guide

@@ -6,6 +6,7 @@ primary_keyword: "bathroom safety for elderly"
 secondary_keywords: ["bathroom fall prevention", "grab bars for elderly", "senior bathroom safety checklist", "raised toilet seat"]
 search_intent: "informational"
 product: "Bath benches"
+ask_questions: ["What should I fix first in my dad's bathroom?", "Are suction cup grab bars OK for my mom?", "How hot should the water be for my dad?"]
 ---
 
 # Bathroom Safety for Elderly Parents: A Fall-Prevention Checklist

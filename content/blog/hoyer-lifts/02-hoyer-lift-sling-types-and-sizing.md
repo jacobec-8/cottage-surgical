@@ -6,6 +6,7 @@ primary_keyword: "hoyer lift sling types"
 secondary_keywords: ["hoyer lift sling sizing", "divided leg sling", "toileting sling", "mesh bathing sling"]
 search_intent: "informational"
 product: "Hoyer lift"
+ask_questions: ["Which sling is best if my dad needs head support?", "How do I know if my mom's sling is the right size?", "Can he stay on the sling when he's in his chair?"]
 ---
 
 # Hoyer Lift Sling Types and Sizing: Choosing the Right Sling

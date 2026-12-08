@@ -6,6 +6,7 @@ primary_keyword: "transport chair vs wheelchair"
 secondary_keywords: ["lightweight wheelchair", "reclining wheelchair", "transport chair rental", "self-propelled wheelchair"]
 search_intent: "informational"
 product: "Wheelchairs"
+ask_questions: ["Will a transport chair work if my dad can't push himself?", "Which chair is easier to fit in my car trunk?", "She only has one good arm. Which chair works?"]
 ---
 
 # Transport Chair vs Wheelchair: How to Pick the Right Chair

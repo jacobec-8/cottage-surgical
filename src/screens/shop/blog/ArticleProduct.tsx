@@ -47,7 +47,7 @@ export default function ArticleProduct({ product, topic, compact = false }: { pr
   }
   return (
     <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
-      <Link href={href} className="flex items-center justify-center h-32 overflow-hidden bg-slate-50">
+      <Link href={href} className="flex items-center justify-center h-24 overflow-hidden bg-slate-50">
         {product.image_url ? <img src={product.image_url} alt={product.name} className="block h-full w-full object-contain p-2.5" /> : <BlogIcon name={topic.icon} className="w-2/5 max-h-full text-navy" />}
       </Link>
       <div className="px-5 pt-3.5 pb-5 grid gap-2">

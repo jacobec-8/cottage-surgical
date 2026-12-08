@@ -6,6 +6,7 @@ primary_keyword: "compression stockings mmhg levels"
 secondary_keywords: ["15-20 vs 20-30 mmhg", "compression stocking strength", "medical grade compression stockings", "knee high vs thigh high compression"]
 search_intent: "informational"
 product: "Compression stockings"
+ask_questions: ["Is 15-20 mmHg enough for my long workdays on my feet?", "Should I get knee-high or thigh-high?", "How tight is too tight for my mom's stockings?"]
 ---
 
 # Compression Stocking Levels: What 15–20, 20–30 and 30–40 mmHg Mean

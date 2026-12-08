@@ -6,6 +6,7 @@ primary_keyword: "lift chair vs recliner"
 secondary_keywords: ["power lift recliner", "2-position vs 3-position lift chair", "infinite position lift chair", "who needs a lift chair"]
 search_intent: "commercial"
 product: "Lift chair"
+ask_questions: ["Is a lift chair better than a recliner for my dad?", "Can my mom sleep in her lift chair at night?", "What if the power cuts out while she's reclined?"]
 ---
 
 # Lift Chair vs Recliner: What's the Difference and Who Needs One?

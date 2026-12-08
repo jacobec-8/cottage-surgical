@@ -14,6 +14,7 @@ primary_keyword: "how to use a hoyer lift"
 secondary_keywords: ["hoyer lift transfer", "patient lift"]
 search_intent: "informational"
 product: "Hoyer lift"
+ask_questions: ["Is a Hoyer lift right if she can't stand at all?", "Can I do transfers on my own?", "Will it fit under our bed?"]
 ---
 
 # How to Use a Hoyer Lift: A Step-by-Step Guide
@@ -77,6 +78,7 @@ test('an article splits into lead, sections, FAQ, closing band, disclaimer and r
   assert.match(a.disclaimer ?? '', /^This article is general information/)
   assert.deepEqual(a.related, ['hoyer-lift-sling-types-and-sizing', 'hoyer-lift-home-setup'])
   assert.equal(a.topic, 'hoyer-lifts')
+  assert.deepEqual(a.askQuestions, ["Is a Hoyer lift right if she can't stand at all?", 'Can I do transfers on my own?', 'Will it fit under our bed?'])
   assert.ok(a.minutes >= 1)
 })
 
@@ -143,6 +145,8 @@ test('every article is complete and its links point at real articles', () => {
     assert.ok(a.faqs.length >= 3, `${a.slug}: FAQs`)
     assert.ok(a.closing.heading, `${a.slug}: closing band`)
     assert.ok(a.related.length >= 2, `${a.slug}: related`)
+    assert.equal(a.askQuestions.length, 3, `${a.slug}: three ask questions`)
+    for (const q of a.askQuestions) assert.ok(q.length <= 60 && q.endsWith('?'), `${a.slug}: ask question "${q}"`)
     for (const r of a.related) assert.ok(slugs.has(r), `${a.slug}: related link to missing ${r}`)
     const links = [...(a.body + a.intro + a.faqs.map((f) => f.a).join(' ')).matchAll(/\]\(\/blog\/([^)#]+)\)/g)].map((m) => m[1])
     for (const l of links) assert.ok(slugs.has(l), `${a.slug}: body link to missing ${l}`)

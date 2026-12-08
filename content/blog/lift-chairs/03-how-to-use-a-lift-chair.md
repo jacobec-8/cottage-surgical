@@ -6,6 +6,7 @@ primary_keyword: "how to use a lift chair"
 secondary_keywords: ["lift chair hand control", "how to stand up from a lift chair", "lift chair after hip replacement", "lift chair battery backup"]
 search_intent: "informational"
 product: "Lift chair"
+ask_questions: ["How do I stand up from a lift chair safely?", "Is a lift chair OK after my knee replacement?", "What do I do if it stops halfway up?"]
 ---
 
 # How to Use a Lift Chair: A Step-by-Step Guide

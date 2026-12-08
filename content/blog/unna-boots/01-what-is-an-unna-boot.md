@@ -6,6 +6,7 @@ primary_keyword: "what is an unna boot"
 secondary_keywords: ["unna boot for venous ulcers", "zinc oxide paste bandage", "unna boot wrap", "unna boot uses"]
 search_intent: "informational"
 product: "Unna boot"
+ask_questions: ["Can I walk around normally in an Unna boot?", "How long does the boot stay on my leg?", "Can I put the boot on myself at home?"]
 ---
 
 # What Is an Unna Boot?

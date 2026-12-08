@@ -12,6 +12,8 @@ export type Article = {
   readonly title: string
   readonly description: string
   readonly keywords: readonly string[]
+  /** Three situation questions for the "Ask about your situation" box. */
+  readonly askQuestions: readonly string[]
   readonly heading: string
   readonly lead: string
   readonly intro: string
@@ -112,6 +114,7 @@ export function parseArticle(source: string, topic: string): Article {
     title: field(data, 'title'),
     description: field(data, 'meta_description'),
     keywords: [field(data, 'primary_keyword'), ...((data.secondary_keywords as readonly string[] | undefined) ?? [])].filter(Boolean),
+    askQuestions: Array.isArray(data.ask_questions) ? (data.ask_questions as readonly string[]).slice(0, 3) : [],
     heading: h1 ? h1[1].trim() : field(data, 'title'),
     lead: opening[0] ?? '',
     intro: opening.slice(1).join('\n\n'),

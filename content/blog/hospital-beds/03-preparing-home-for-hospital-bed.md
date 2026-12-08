@@ -6,6 +6,7 @@ primary_keyword: "hospital bed at home setup"
 secondary_keywords: ["where to put a hospital bed at home", "hospital bed room layout", "hospital bed delivery checklist", "hospital bed accessories"]
 search_intent: "informational"
 product: "Hospital bed"
+ask_questions: ["Will a hospital bed fit in our small bedroom?", "Can we put the bed against a wall?", "How do I get a bed up to our second floor?"]
 ---
 
 # Hospital Bed at Home Setup: How to Get the Room Ready

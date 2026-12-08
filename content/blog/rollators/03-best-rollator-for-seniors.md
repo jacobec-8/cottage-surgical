@@ -6,6 +6,7 @@ primary_keyword: "best rollator for seniors"
 secondary_keywords: ["4 wheel rollator with seat", "3 wheel rollator", "bariatric rollator", "lightweight rollator"]
 search_intent: "commercial"
 product: "Rollators"
+ask_questions: ["Three wheels or four for my mom's small apartment?", "Will a rollator fit through our narrow doorways?", "My dad is heavy. Do I need a bariatric rollator?"]
 ---
 
 # Best Rollator for Seniors: A Practical Guide to Choosing One

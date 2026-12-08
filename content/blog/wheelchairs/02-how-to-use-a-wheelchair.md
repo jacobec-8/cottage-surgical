@@ -6,6 +6,7 @@ primary_keyword: "how to use a wheelchair"
 secondary_keywords: ["how to fold a wheelchair", "pushing a wheelchair down a ramp", "wheelchair brakes", "wheelchair into car"]
 search_intent: "informational"
 product: "Wheelchairs"
+ask_questions: ["How do I push my mom down a ramp safely?", "Do the brakes go on when he gets in or out?", "How do I fold the chair to fit in my car?"]
 ---
 
 # How to Use a Wheelchair: A Practical Guide for Users and Caregivers

@@ -4,6 +4,10 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowUpRight, Loader2, MessageCircle, Send, Sparkles, X } from 'lucide-react'
+import { setChatReady, useAskGuide } from './askGuide/askGuideStore'
+import { useGuideChat } from './askGuide/useGuideChat'
+import GuideConversation from './askGuide/GuideConversation'
+import ItemCard from './askGuide/ItemCard'
 import { supabase } from '../../lib/supabase'
 import { publicSupabase } from '../../lib/publicSupabase'
 import { PRODUCT_FIELDS, WEBSITE_PRODUCTS, type Product } from '../../lib/shop'
@@ -55,10 +59,33 @@ function CatalogChat() {
   const context = useRef<CatalogContext | undefined>(undefined), request = useRef<AbortController | null>(null)
   const textInput = useRef<HTMLTextAreaElement>(null), launcher = useRef<HTMLButtonElement>(null), scrollArea = useRef<HTMLDivElement>(null)
   const shouldFollow = useRef(true), ids = useRef(0)
+  // On a blog guide the chat can also answer about that guide ("This guide").
+  const { guide, request: askRequest } = useAskGuide()
+  const activeGuide = pathname.startsWith('/blog/') ? guide : null
+  const [mode, setMode] = useState<'catalog' | 'guide'>('catalog')
+  const guideChat = useGuideChat(activeGuide?.slug ?? null)
+  const guideInput = useRef<HTMLTextAreaElement>(null), handledAsk = useRef(0), opener = useRef<HTMLElement | null>(null)
+  useEffect(() => { setChatReady(true); return () => setChatReady(false) }, [])
+  useEffect(() => { if (!activeGuide) setMode('catalog') }, [activeGuide])
+  useEffect(() => {
+    if (!askRequest || askRequest.id === handledAsk.current || !activeGuide) return
+    handledAsk.current = askRequest.id
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setMode('guide'); setOpen(true)
+    if (askRequest.question) void guideChat.send(askRequest.question)
+  }, [askRequest, activeGuide, guideChat])
   useEffect(() => () => { request.current?.abort(); request.current = null }, [])
-  useEffect(() => { if (open && !cartOpen) textInput.current?.focus() }, [open, cartOpen])
+  useEffect(() => { if (open && !cartOpen) (mode === 'guide' ? guideInput : textInput).current?.focus() }, [open, cartOpen, mode])
   useEffect(() => { const area = scrollArea.current; if (area && shouldFollow.current) area.scrollTop = area.scrollHeight }, [turns, busy, error])
-  const close = () => { setOpen(false); requestAnimationFrame(() => launcher.current?.focus()) }
+  // Focus goes back to whatever opened the chat (the launcher is hidden on phones on guides).
+  const close = () => {
+    setOpen(false)
+    requestAnimationFrame(() => {
+      const button = launcher.current
+      const target = button && button.offsetParent !== null ? button : opener.current?.isConnected ? opener.current : button
+      target?.focus()
+    })
+  }
 
   async function send(text = input) {
     const message = text.trim().slice(0, 500)
@@ -95,7 +122,7 @@ function CatalogChat() {
   if (cartOpen || pathname.startsWith('/checkout')) return null
   return <>
     <button ref={launcher} type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls={panelId}
-      className={`${open ? 'hidden' : 'inline-flex'} fixed bottom-5 right-4 z-40 items-center gap-2 rounded-full bg-brand-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg transition hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600 sm:bottom-6 sm:right-6`}>
+      className={`${open ? 'hidden' : activeGuide ? 'hidden md:inline-flex' : 'inline-flex'} fixed bottom-5 right-4 z-40 items-center gap-2 rounded-full bg-brand-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg transition hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600 sm:bottom-6 sm:right-6`}>
       <Sparkles size={18} aria-hidden="true" /> Ask Cottage
     </button>
     {open && <section id={panelId} role="dialog" aria-modal="false" aria-labelledby={`${panelId}-title`}
@@ -105,6 +132,14 @@ function CatalogChat() {
         <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-brand-600 text-white"><MessageCircle size={20} aria-hidden="true" /></span><div><h2 id={`${panelId}-title`} className="font-heading text-sm font-bold text-navy">Ask Cottage</h2><p className="text-xs text-slate-600">Your equipment shopping assistant</p></div></div>
         <button type="button" aria-label="Close equipment assistant" onClick={close} className="rounded-lg p-2 text-slate-500 hover:bg-white hover:text-navy focus-visible:outline focus-visible:outline-brand-600"><X size={19} /></button>
       </header>
+      {activeGuide && <div className="shrink-0 space-y-2 px-4 pt-3">
+        <div role="group" aria-label="What to ask about" className="flex gap-1.5">
+          {(['catalog', 'guide'] as const).map(m => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
+            className={`rounded-full border px-3 py-1.5 text-xs font-bold ${mode === m ? 'border-navy bg-navy text-white' : 'border-slate-200 bg-white text-slate-500 hover:text-navy'}`}>{m === 'catalog' ? 'All equipment' : 'This guide'}</button>)}
+        </div>
+        {mode === 'guide' && <p className="flex items-center gap-2 rounded-lg border border-[#ebe3d6] bg-cream px-2.5 py-1.5 text-xs text-navy"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-terracotta" /><span className="truncate">Reading: {activeGuide.title}</span></p>}
+      </div>}
+      {mode === 'guide' && activeGuide ? <GuideConversation guide={activeGuide} chat={guideChat} panelId={panelId} inputRef={guideInput} /> : <>
       <div ref={scrollArea} role="log" aria-label="Equipment conversation" aria-live="polite" aria-relevant="additions text"
         onScroll={() => { const el = scrollArea.current; if (el) shouldFollow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }}
         className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-slate-50/50 p-4">
@@ -113,12 +148,7 @@ function CatalogChat() {
         {turns.map(turn => turn.role === 'user'
           ? <div key={turn.id} className="ml-8 whitespace-pre-wrap break-words rounded-2xl rounded-tr-sm bg-brand-600 px-3 py-2.5 text-sm text-white">{turn.text}</div>
           : <div key={turn.id} className="space-y-2"><p className="rounded-2xl rounded-tl-sm border border-slate-100 bg-white p-3 text-sm leading-relaxed text-slate-700">{turn.reply.text}</p>
-            {turn.reply.items.map(p => <article key={p.id} className="rounded-xl border border-slate-200 bg-white p-3">
-              <Link href={p.href} className="text-sm font-semibold text-navy hover:underline">{p.name}</Link>
-              <p className={`mt-1 text-xs font-semibold ${p.stock === 'in-stock' ? 'text-emerald-700' : p.stock === 'out-of-stock' ? 'text-red-700' : 'text-slate-600'}`}>{p.stock === 'in-stock' ? 'In stock' : p.stock === 'out-of-stock' ? 'Out of stock' : 'Call to confirm availability'}</p>
-              <div className="mt-1 space-y-0.5 text-xs leading-relaxed text-slate-600">{p.prices.map(price => <p key={price}>{price}</p>)}</div>
-              <div className="mt-2 flex flex-wrap gap-2">{p.rentHref && <Link href={p.rentHref} className="inline-flex items-center gap-1 rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white">Rental options <ArrowUpRight size={13} /></Link>}{p.buyHref && <Link href={p.buyHref} className="inline-flex items-center gap-1 rounded-lg border border-brand-200 px-3 py-2 text-xs font-semibold text-brand-700">Purchase <ArrowUpRight size={13} /></Link>}{!p.rentHref && !p.buyHref && <Link href={p.href} className="text-xs font-semibold text-brand-700 underline">View details</Link>}</div>
-            </article>)}
+            {turn.reply.items.map(p => <ItemCard key={p.id} item={p} />)}
             <Link href={turn.reply.browseHref} className="inline-flex items-center gap-1 px-1 py-1 text-xs font-semibold text-brand-700 hover:underline">Browse equipment <ArrowUpRight size={13} /></Link>
           </div>)}
         {busy && <p role="status" className="flex items-center gap-2 text-xs text-slate-500"><Loader2 size={15} className="animate-spin" /> Checking the live catalog…</p>}
@@ -132,6 +162,7 @@ function CatalogChat() {
           <button type="submit" disabled={busy || !input.trim()} aria-label="Send equipment question" className="rounded-xl bg-brand-600 p-3 text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40"><Send size={18} /></button>
         </div><p className="mt-2 px-1 text-[10px] text-slate-400">Live catalog availability · Final options confirmed at checkout</p>
       </form>
+      </>}
     </section>}
   </>
 }

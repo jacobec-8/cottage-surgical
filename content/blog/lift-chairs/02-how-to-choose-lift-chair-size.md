@@ -6,6 +6,7 @@ primary_keyword: "lift chair sizing guide"
 secondary_keywords: ["lift chair size chart", "petite lift chair", "bariatric lift chair", "lift chair seat height"]
 search_intent: "informational"
 product: "Lift chair"
+ask_questions: ["How do I know if a lift chair is too big for her?", "What seat height works for my short mom?", "How much room does the chair need behind it?"]
 ---
 
 # Lift Chair Sizing Guide: How to Measure for the Right Fit
