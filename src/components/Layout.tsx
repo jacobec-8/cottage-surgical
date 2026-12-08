@@ -23,6 +23,7 @@ import { NeedsTodayBadge, NeedsTodayPanel } from './NeedsTodayPanel'
 import { NEEDS_TODAY_MODULES, canSeeNeedsToday, needsTodayTotal, type NeedsTodayModule, type NeedsTodayStatus } from './needsToday'
 import { useNeedsToday } from './useNeedsToday'
 import { AdminNavLinks, NoPharmaciesYet, WorkspaceBanner, usePendingSignups, useViewedOwnerName } from './AdminChrome'
+import StaffAsk from './staffAsk/StaffAsk'
 
 const STAFF = BACKOFFICE_ROLES
 const ALL = STAFF_APP_ROLES
@@ -350,6 +351,8 @@ export default function Layout({ children }: { children: ReactNode }) {
           {noPharmacies && !pathname.startsWith('/locations') ? <NoPharmaciesYet ownerName={viewedOwnerName} /> : children}
         </main>
       </div>
+      {/* Ask: order look-ups for store staff, not on the admin's own pages (outside a business). */}
+      {!adminHome && !noPharmacies && <StaffAsk />}
     </div>
   )
 }
