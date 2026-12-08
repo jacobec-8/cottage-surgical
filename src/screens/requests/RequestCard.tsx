@@ -2,11 +2,11 @@
 
 import type { KeyboardEvent } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, Building2, ChevronRight, MapPin, Store, Truck } from 'lucide-react'
+import { AlertTriangle, Building2, MapPin, Store, Truck } from 'lucide-react'
 import { nextStepLabel } from '../../lib/requestFlow'
 import ItemThumb from '../../components/ItemThumb'
 import { HOVER_OUTLINE, TONE_CARD, TONE_PILL } from '../../lib/status'
-import { PaymentBadge } from '../orders/badges'
+import { NextStepPill, PaymentBadge } from '../orders/badges'
 import RequestActions from './RequestActions'
 import { lineShortage } from './stock'
 import type { RequestRow, RequestState } from './useRequests'
@@ -95,7 +95,7 @@ export default function RequestCard({ r, s, selected, onOpen, onDecline }: {
           )}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
-          {next && <span className="inline-flex items-center gap-0.5 rounded-full bg-blue-600 px-2.5 py-1 text-xs font-medium text-white">Next: {next} <ChevronRight size={13} /></span>}
+          {next && <NextStepPill label={next} />}
           <RequestActions onDecline={onDecline} busy={s.busy} />
         </div>
       </div>

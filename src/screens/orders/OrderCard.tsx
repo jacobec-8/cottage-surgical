@@ -4,10 +4,11 @@ import type { KeyboardEvent, MouseEvent } from 'react'
 import { ChevronRight, MapPin, Phone, Truck, Undo2 } from 'lucide-react'
 import ItemThumb from '../../components/ItemThumb'
 import { isReturnLeg, isStoreCollection } from '../../lib/legs'
+import { waitingStepLabel } from '../../lib/requestFlow'
 import { HOVER_OUTLINE, orderTone, TONE_CARD } from '../../lib/status'
 import { PICKUP_ELIGIBLE, type Order, type OrderDelivery } from './types'
 import { addressOf, ageLabel, amountOf, fmtDate, legSummary, lineStatus, unallocatedCount, unitLabel } from './format'
-import { PaymentBadge, SourceBadge, StatusBadge, TypeBadge, UnallocatedBadge } from './badges'
+import { NextStepPill, PaymentBadge, SourceBadge, StatusBadge, TypeBadge, UnallocatedBadge } from './badges'
 
 type Props = {
   o: Order
@@ -31,6 +32,8 @@ export default function OrderCard({ o, selected, onOpen, onSchedulePickup, picku
   const delivery = latestLeg(o, (d) => !isReturnLeg(d))
   const pickup = latestLeg(o, isReturnLeg)
   const canPickup = o.order_type === 'rental' && PICKUP_ELIGIBLE.has(o.status) && !pickup
+  // A yellow row says what is left to do, as request cards do.
+  const next = waitingStepLabel(o)
 
   const open = () => onOpen(o.id)
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -117,6 +120,7 @@ export default function OrderCard({ o, selected, onOpen, onSchedulePickup, picku
       </div>
 
       <div className="text-right shrink-0 flex flex-col items-end gap-1.5">
+        {next && <NextStepPill label={next} />}
         <div className="font-semibold text-sm">{amountOf(o)}</div>
         <div className="text-xs text-slate-400" title={new Date(o.created_at).toLocaleString()}>
           {fmtDate(o.created_at)} · {ageLabel(o.created_at)}
