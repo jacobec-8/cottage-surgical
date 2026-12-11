@@ -53,3 +53,13 @@ export function stepAction(o: StepOrder): StepAction | null {
 export function declinesInStepBox(o: StepOrder): boolean {
   return stepAction(o) === 'approve'
 }
+
+/** True when the step box offers the return pickup (new or still without a driver). */
+export function hasPickupAction(o: StepOrder): boolean {
+  return stepActions(o).some((action) => PICKUP_ACTIONS.has(action))
+}
+
+/** The pickup step's element id inside the order card, for the footer's "Schedule pickup". */
+export function pickupStepId(orderId: string): string {
+  return `pickup-step-${orderId}`
+}

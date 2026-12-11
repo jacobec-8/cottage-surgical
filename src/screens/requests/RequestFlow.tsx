@@ -15,7 +15,7 @@ import type { OrderDetail } from '../orders/types'
 import type { usePaymentState } from '../orders/usePaymentState'
 import { lifecycleError } from '../delivery/cardParts'
 import { confirmRequest } from './confirmRequest'
-import { stepActions, type StepAction } from './stepAction'
+import { pickupStepId, stepActions, type StepAction } from './stepAction'
 import ApproveStep from './ApproveStep'
 import PickupStep from './PickupStep'
 import StopStep from './StopStep'
@@ -41,13 +41,15 @@ export default function RequestFlow({ o, payment, onMessage }: StepProps & { pay
     <section aria-label="Order progress and next step" className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-4">
       <ProgressTrack stages={orderProgress(o)} className={actions.length > 0 ? 'border-b border-blue-200 pb-3.5' : ''} />
       {actions.map((action, i) => (
-        <div key={action} className={i > 0 ? 'border-t border-blue-200 pt-3' : ''}>
+        <div key={action} id={isPickup(action) ? pickupStepId(o.id) : undefined} className={i > 0 ? 'border-t border-blue-200 pt-3' : ''}>
           <StepBody action={action} o={o} payment={payment} onMessage={onMessage} />
         </div>
       ))}
     </section>
   )
 }
+
+const isPickup = (action: StepAction) => action === 'pickup_new' || action === 'pickup_stop'
 
 function StepBody({ action, o, payment, onMessage }: StepProps & { action: StepAction; payment: Payment }) {
   switch (action) {

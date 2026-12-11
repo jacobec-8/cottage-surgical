@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { declinesInStepBox, stepAction, stepActions, type StepOrder } from '../../src/screens/requests/stepAction.ts'
+import { declinesInStepBox, hasPickupAction, stepAction, stepActions, type StepOrder } from '../../src/screens/requests/stepAction.ts'
 import { inlineScheduleProblems, type InlineScheduleValues } from '../../src/screens/requests/scheduleChecks.ts'
 
 // Items 8 (owner's board, 2026-12-10): under the order's progress track, the
@@ -59,6 +59,16 @@ test('an unpaid rental out with the customer takes payment and can still book it
   // A booked pickup needs nothing more.
   const booked = order({ status: 'pickup_scheduled', payment_status: 'unpaid', deliveries: [out, leg('pickup', 'scheduled')] })
   assert.deepEqual(stepActions(booked), ['pay'])
+})
+
+test('the footer reaches the pickup step from other tabs whenever one is offered', () => {
+  const out = leg('delivery', 'completed')
+  assert.equal(hasPickupAction(order({ status: 'active', deliveries: [out] })), true)
+  assert.equal(hasPickupAction(order({ status: 'active', payment_status: 'unpaid', deliveries: [out] })), true)
+  assert.equal(hasPickupAction(order({ status: 'pickup_scheduled', deliveries: [out, leg('pickup', 'pending')] })), true)
+  assert.equal(hasPickupAction(order({ status: 'pickup_scheduled', deliveries: [out, leg('pickup', 'scheduled')] })), false)
+  assert.equal(hasPickupAction(order()), false)
+  assert.equal(hasPickupAction(order({ order_type: 'purchase', status: 'delivered', deliveries: [out] })), false)
 })
 
 test('one action, or none, everywhere else', () => {

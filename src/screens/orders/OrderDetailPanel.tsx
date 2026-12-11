@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { FileText, Loader2, Pencil, X } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
@@ -18,6 +18,8 @@ import EditRentalModal from './EditRentalModal'
 import MoneyRecordsSection from '../reports/MoneyRecordsSection'
 import { usePaymentState } from './usePaymentState'
 import RequestFlow from '../requests/RequestFlow'
+import { hasPickupAction, pickupStepId } from '../requests/stepAction'
+import { revealSoon } from '../../lib/reveal'
 import OrderFacts from './OrderFacts'
 import { firstTab, orderTabs, type OrderTab } from './orderTabs'
 
@@ -95,6 +97,15 @@ function CardBody({ o, onClose, actions, focusDeliveryId }: BodyProps) {
   const canVerify = o.status === 'pending_payment'
   const isRental = o.order_type === 'rental'
   const isRequest = o.status === 'requested' // nothing is allocated until Confirm
+  // The pickup step sits on Overview; other tabs keep a footer button that takes staff there.
+  const pickupElsewhere = backofficeLinks && tab !== 'overview' && hasPickupAction(o)
+  const [showPickup, setShowPickup] = useState(false)
+  useEffect(() => {
+    if (!showPickup || tab !== 'overview') return
+    revealSoon(() => document.getElementById(pickupStepId(o.id)))
+    setShowPickup(false)
+  }, [showPickup, tab, o.id])
+  const goToPickup = () => { setTab('overview'); setShowPickup(true) }
   const items = o.rental_line_items.map((li) => li.equipment?.name).filter(Boolean).join(', ')
 
   return (
@@ -203,6 +214,9 @@ function CardBody({ o, onClose, actions, focusDeliveryId }: BodyProps) {
           busy={closeOrder.isPending}
           onConfirm={(kind, reason) => closeOrder.mutate({ kind, orderId: o.id, reason })}
         />}
+        {pickupElsewhere && (
+          <button type="button" onClick={goToPickup} className={AMBER_BUTTON}>Schedule pickup</button>
+        )}
       </footer>
       {editing && (
         <EditRentalModal
