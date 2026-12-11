@@ -1,8 +1,10 @@
 // The Pickups panel at the top of the staff dashboard (owner, 2026-12-10, board item 21):
 // today's pickups first, with a switch to the whole week. Late pickups lead, in red.
+// It also carries what the old Pickups list had: pickups still needing a date, and
+// rentals ending with no pickup booked yet ("Book the pickup").
 
 import type { Tone } from '../../lib/status.ts'
-import { isStoreCollection } from '../../lib/legs.ts'
+import { isReturnLeg, isStoreCollection } from '../../lib/legs.ts'
 import { isLate } from '../delivery/stopStatus.ts'
 import { fmtClock } from '../delivery/stopProgress.ts'
 import { itemLabel, type OrderLines } from './itemLabel.ts'
@@ -29,6 +31,17 @@ export type PickupStop = {
     customer: { full_name: string | null } | null
     rental_line_items: OrderLines
   } | null
+}
+
+/** A rental out with the customer that has an end date; it needs a pickup booked once none is. */
+export type EndingRental = {
+  id: string
+  order_no: number
+  end_date: string | null
+  address_line1: string | null
+  customer: { full_name: string | null } | null
+  rental_line_items: OrderLines
+  deliveries: readonly { leg_type: string; requires_driver?: boolean | null; status: string }[]
 }
 
 export type PickupRow = {
@@ -84,42 +97,75 @@ function detailLine(s: PickupStop, order: NonNullable<PickupStop['order']>): str
   return [item, address, driverName(s.driver)].filter(Boolean).join(' · ')
 }
 
-function pillFor(s: PickupStop, late: boolean): PickupRow['pill'] {
+function pillFor(s: PickupStop, date: string | null, late: boolean): PickupRow['pill'] {
+  if (!date) return { label: 'Needs a date', tone: 'yellow' }
   if (late) return { label: 'Pickup late', tone: 'red' }
   if (inStore(s)) return { label: 'In-store pickup', tone: 'blue' }
   if (s.status === 'en_route') return { label: 'On the way', tone: 'blue' }
   return { label: 'Pickup scheduled', tone: 'blue' }
 }
 
-function toRow(s: PickupStop, order: NonNullable<PickupStop['order']>, date: string, today: string): PickupRow {
-  const late = isLate({ status: s.status, scheduled_date: date }, today)
-  return {
+const dayLabel = (date: string, today: string) => (date === today ? 'Today' : DAY_FMT.format(noon(date)))
+
+/** Late first (stops and rentals past their end), then stops with no date, then by date and time. */
+const sortKey = (late: boolean, date: string | null, time: string | null) =>
+  `${late ? 0 : date ? 2 : 1}:${date ?? ''}:${time ?? '99'}`
+
+type Sorted = { row: PickupRow; key: string }
+
+/** An open stop dated in the range, late, or still needing a date (shown in both views, as on the Delivery board). */
+function stopRow(s: PickupStop, range: PickupRange, today: string): Sorted[] {
+  const order = s.order
+  const date = s.scheduled_date
+  if (!order || !OPEN.has(s.status)) return []
+  const late = date != null && isLate({ status: s.status, scheduled_date: date }, today)
+  if (date && !late && !inRange(date, range, today)) return []
+  const row: PickupRow = {
     id: s.id,
     orderId: order.id,
     orderNo: order.order_no,
     name: order.customer?.full_name ?? 'Customer',
-    time: timeLabel(s),
-    day: date === today ? 'Today' : DAY_FMT.format(noon(date)),
+    time: date ? timeLabel(s) : 'No date',
+    day: date ? dayLabel(date, today) : '',
     detail: detailLine(s, order),
-    pill: pillFor(s, late),
+    pill: pillFor(s, date, late),
     late,
   }
+  return [{ row, key: sortKey(late, date, s.window_start) }]
 }
 
-/** Late first, then by date, then by time; stops with no time end their day. */
-function sortKey(row: PickupRow, s: PickupStop): string {
-  return `${row.late ? 0 : 1}:${s.scheduled_date}:${s.window_start ?? '99'}`
+/** A return pickup is already on the board (same rule as the old Pickups list). */
+const returnBooked = (r: EndingRental) =>
+  r.deliveries.some((d) => isReturnLeg(d) && d.status !== 'cancelled' && d.status !== 'completed')
+
+/** A rental ending in the range, or already past its end, with no pickup booked yet. */
+function endingRow(r: EndingRental, range: PickupRange, today: string): Sorted[] {
+  const date = r.end_date
+  if (!date || returnBooked(r)) return []
+  const late = date < today
+  if (!late && !inRange(date, range, today)) return []
+  const row: PickupRow = {
+    id: `ends:${r.id}`,
+    orderId: r.id,
+    orderNo: r.order_no,
+    name: r.customer?.full_name ?? 'Customer',
+    time: 'Rental ends',
+    day: dayLabel(date, today),
+    detail: [itemLabel(r.rental_line_items), r.address_line1].filter(Boolean).join(' · '),
+    pill: { label: 'Book the pickup', tone: 'yellow' },
+    late,
+  }
+  return [{ row, key: sortKey(late, date, null) }]
 }
 
-/** The rows for the chosen range: open pickups dated in it, plus every late one. */
-export function pickupRows(stops: readonly PickupStop[], range: PickupRange, today: string): PickupRow[] {
-  return stops
-    .flatMap((s) => {
-      const date = s.scheduled_date
-      if (!date || !s.order || !OPEN.has(s.status)) return []
-      const row = toRow(s, s.order, date, today)
-      return row.late || inRange(date, range, today) ? [{ row, key: sortKey(row, s) }] : []
-    })
+/** The rows for the chosen range: open pickups, undated ones, rentals to book a pickup for, and every late one. */
+export function pickupRows(
+  stops: readonly PickupStop[],
+  range: PickupRange,
+  today: string,
+  endings: readonly EndingRental[] = [],
+): PickupRow[] {
+  return [...stops.flatMap((s) => stopRow(s, range, today)), ...endings.flatMap((r) => endingRow(r, range, today))]
     .sort((a, b) => a.key.localeCompare(b.key))
     .map((x) => x.row)
 }

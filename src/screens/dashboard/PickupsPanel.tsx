@@ -5,7 +5,10 @@ import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { TONE_PILL } from '../../lib/status'
 import { businessToday } from '../delivery/stopStatus'
-import { OPEN_PICKUP_STATUSES, pickupRows, weekRange, type PickupRange, type PickupRow, type PickupStop } from './pickups'
+import { ACTIVE_RENTAL_STATUSES } from './outWithCustomers'
+import {
+  OPEN_PICKUP_STATUSES, pickupRows, weekRange, type EndingRental, type PickupRange, type PickupRow, type PickupStop,
+} from './pickups'
 
 const SELECT =
   'id,status,requires_driver,scheduled_date,window_start,window_label,address_line1,' +
@@ -13,28 +16,41 @@ const SELECT =
   'order:rental_orders(id,order_no,payment_status,address_line1,customer:customers(full_name),' +
   'rental_line_items(quantity,equipment:equipment_items(name)))'
 
+const ENDING_SELECT =
+  'id,order_no,end_date,address_line1,customer:customers(full_name),' +
+  'rental_line_items(quantity,equipment:equipment_items(name)),deliveries(leg_type,requires_driver,status)'
+
 const RANGES: readonly { key: PickupRange; label: string; empty: string }[] = [
   { key: 'today', label: 'Today', empty: 'No pickups today.' },
   { key: 'week', label: 'This week', empty: 'No pickups this week.' },
 ]
 
-/** Open pickups up to the end of this week, late ones included, at the chosen location. */
+/**
+ * At the chosen location, up to the end of this week (late ones included): open pickup
+ * stops, dated or not, and rentals out with the customer that end by then.
+ */
 function usePickups(locationId: string | null, weekEnd: string) {
   return useQuery({
     queryKey: ['dashboard', 'pickups', locationId, weekEnd],
     refetchInterval: 30_000, // fallback behind app realtime
     queryFn: async () => {
-      let query = supabase
+      let stops = supabase
         .from('deliveries')
         .select(SELECT)
         .eq('leg_type', 'pickup')
         .in('status', [...OPEN_PICKUP_STATUSES])
-        .not('scheduled_date', 'is', null)
-        .lte('scheduled_date', weekEnd)
-      if (locationId) query = query.eq('location_id', locationId)
-      const { data, error } = await query
-      if (error) throw error
-      return (data ?? []) as unknown as PickupStop[]
+        .or(`scheduled_date.is.null,scheduled_date.lte.${weekEnd}`)
+      let endings = supabase
+        .from('rental_orders')
+        .select(ENDING_SELECT)
+        .eq('order_type', 'rental')
+        .in('status', [...ACTIVE_RENTAL_STATUSES])
+        .lte('end_date', weekEnd)
+      if (locationId) { stops = stops.eq('location_id', locationId); endings = endings.eq('location_id', locationId) }
+      const [s, e] = await Promise.all([stops, endings])
+      if (s.error) throw s.error
+      if (e.error) throw e.error
+      return { stops: (s.data ?? []) as unknown as PickupStop[], endings: (e.data ?? []) as unknown as EndingRental[] }
     },
   })
 }
@@ -44,7 +60,7 @@ export default function PickupsPanel({ locationId, onOpen }: { locationId: strin
   const [range, setRange] = useState<PickupRange>('today')
   const today = businessToday()
   const pickups = usePickups(locationId, weekRange(today).end)
-  const rows = pickups.data ? pickupRows(pickups.data, range, today) : []
+  const rows = pickups.data ? pickupRows(pickups.data.stops, range, today, pickups.data.endings) : []
   const empty = RANGES.find((r) => r.key === range)?.empty
 
   return (
@@ -79,7 +95,7 @@ function PickupItem({ row, onOpen }: { row: PickupRow; onOpen: () => void }) {
         className="grid w-full grid-cols-[5.5rem_1fr] items-center gap-x-3 gap-y-1 px-4 py-2.5 text-left hover:bg-slate-50 sm:grid-cols-[6rem_1fr_auto]">
         <span className={`font-bold tabular-nums ${row.late ? 'text-red-700' : 'text-slate-900'}`}>
           {row.time}
-          <small className={`block text-xs font-medium ${row.late ? 'text-red-700' : 'text-slate-500'}`}>{row.day}</small>
+          {row.day && <small className={`block text-xs font-medium ${row.late ? 'text-red-700' : 'text-slate-500'}`}>{row.day}</small>}
         </span>
         <span className="min-w-0">
           <span className="font-semibold text-slate-900">{row.name}</span>{' '}
