@@ -3,15 +3,18 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { CheckCircle, AlertCircle, CalendarClock, DollarSign } from 'lucide-react'
+import { CheckCircle, AlertCircle, CalendarClock, ChevronDown, DollarSign } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { statusClass, statusLabel } from '../lib/status'
 import { useLocationScope } from '../contexts/LocationContext'
 import StoreOverview from './dashboard/StoreOverview'
 import RetailSalesSwitch from './dashboard/RetailSalesSwitch'
-import ActiveRentals, { ACTIVE_RENTAL_STATUSES } from './dashboard/ActiveRentals'
+import ActiveRentals from './dashboard/ActiveRentals'
 import StaffToDo from './dashboard/StaffToDo'
+import PickupsPanel from './dashboard/PickupsPanel'
+import OutWithCustomersTable, { OUT_TABLE_ID } from './dashboard/OutWithCustomersTable'
+import { ACTIVE_RENTAL_STATUSES } from './dashboard/outWithCustomers'
 import OrderDetailPanel from './orders/OrderDetailPanel'
 import { useSelectedOrder } from './orders/useSelectedOrder'
 
@@ -20,6 +23,7 @@ export default function Dashboard() {
   const { selectedLocationId, selectedLocation, viewingBusinessId } = useLocationScope()
   const router = useRouter()
   const [tab, setTab] = useState<'overview' | 'rentals'>('overview')
+  const [showOut, setShowOut] = useState(false)
   const [selected, setSelected] = useSelectedOrder()
 
   useEffect(() => {
@@ -35,7 +39,11 @@ export default function Dashboard() {
     queryFn: async () => {
       let query = supabase
         .from('rental_orders')
-        .select('id,status,monthly_rate,start_date,address_line1,address_city,address_state,address_zip,customer:customers(full_name),rental_line_items(count)')
+        .select(
+          'id,order_no,order_type,status,payment_status,monthly_rate,start_date,end_date,address_line1,address_city,address_state,address_zip,' +
+          'customer:customers(full_name,phone),rental_line_items(count),lines:rental_line_items(quantity,equipment:equipment_items(name)),' +
+          'recurring_charges(status,next_due_date)',
+        )
         // Hide unpaid checkouts and cancelled/inbox rows from rentals overview
         // (NULL start_date was sorting abandoned pending_payment to the top).
         .not('status', 'in', '(requested,cancelled,pending_payment)')
@@ -60,7 +68,7 @@ export default function Dashboard() {
     active_monthly_rate: scopedRows.filter((row) => !['closed', 'cancelled'].includes(row.status)).reduce((sum, row) => sum + Number(row.monthly_rate ?? 0), 0),
   }
   const tiles = [
-    { label: 'Out with customers', value: scoped?.active_rentals ?? 0, icon: CheckCircle, color: 'text-emerald-700 bg-emerald-100', alert: 'border-emerald-200 bg-emerald-50' },
+    { label: 'Out with customers', opensTable: true, value: scoped?.active_rentals ?? 0, icon: CheckCircle, color: 'text-emerald-700 bg-emerald-100', alert: 'border-emerald-200 bg-emerald-50' },
     { label: 'Overdue', value: scoped?.overdue_rentals ?? 0, icon: AlertCircle, color: scoped?.overdue_rentals ? 'text-red-700 bg-red-100' : 'text-emerald-700 bg-emerald-100', alert: scoped?.overdue_rentals ? 'border-red-300 bg-red-50' : 'border-emerald-200 bg-emerald-50' },
     { label: 'Approved, not handed over', value: scoped?.scheduled_rentals ?? 0, icon: CalendarClock, color: 'text-amber-700 bg-amber-100', alert: scoped?.scheduled_rentals ? 'border-amber-300 bg-amber-50' : '' },
     { label: 'Monthly Rev', value: `$${Number(scoped?.active_monthly_rate ?? 0).toLocaleString()}`, icon: DollarSign, color: 'text-blue-700 bg-blue-100', alert: 'border-blue-200 bg-blue-50' },
@@ -93,25 +101,42 @@ export default function Dashboard() {
           {!selectedLocationId && (profile?.role === 'owner' || profile?.role === 'admin') && <StoreOverview />}
           {selectedLocationId && (profile?.role === 'owner' || profile?.role === 'admin') && <RetailSalesSwitch locationId={selectedLocationId} />}
 
-          {/* First thing at login: payments to collect and pickups coming up. */}
+          {/* First thing at login: today's pickups, then payments to collect. */}
+          <PickupsPanel locationId={selectedLocationId} onOpen={setSelected} />
           <StaffToDo locationId={selectedLocationId} onOpen={setSelected} />
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
             {tiles.map((t) => {
               const Icon = t.icon
-              return (
-                <div key={t.label} className={`flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4 rounded-xl border p-4 ${t.alert || 'border-slate-200 bg-white'}`}>
+              const body = (
+                <>
                   <div className={`w-12 h-12 rounded-xl grid place-items-center shrink-0 ${t.color}`}>
                     <Icon size={24} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-3xl font-bold tabular-nums leading-tight">{t.value}</div>
                     <div className="text-sm text-slate-500">{t.label}</div>
+                    {'opensTable' in t && (
+                      <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                        Show who <ChevronDown size={14} aria-hidden="true" className={showOut ? 'rotate-180' : ''} />
+                      </span>
+                    )}
                   </div>
-                </div>
+                </>
+              )
+              const box = `flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4 rounded-xl border p-4 ${t.alert || 'border-slate-200 bg-white'}`
+              // "Out with customers" opens the table of who has what.
+              return 'opensTable' in t ? (
+                <button key={t.label} type="button" onClick={() => setShowOut((open) => !open)} aria-expanded={showOut} aria-controls={OUT_TABLE_ID}
+                  className={`${box} text-left hover:border-emerald-400 ${showOut ? 'ring-2 ring-emerald-500' : ''}`}>
+                  {body}
+                </button>
+              ) : (
+                <div key={t.label} className={box}>{body}</div>
               )
             })}
           </div>
+          {showOut && <OutWithCustomersTable orders={scopedRows} onOpen={setSelected} />}
 
           <ActiveRentals locationId={selectedLocationId} onOpen={setSelected} />
         </>
