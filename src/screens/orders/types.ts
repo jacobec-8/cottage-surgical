@@ -81,7 +81,13 @@ export type Order = {
   customer: OrderCustomer | null
   rental_line_items: OrderLine[]
   deliveries: OrderDelivery[]
+  /** Status and payment changes; they date the progress track. */
+  order_events?: OrderEvent[]
+  /** Monthly billing; list cards read only the next due date. */
+  recurring_charges?: { status: string; next_due_date: string | null }[]
 }
+
+export type OrderEvent = { to_status: string | null; to_payment_status: string | null; changed_at: string }
 
 export type RecurringCharge = {
   id: string
@@ -101,7 +107,8 @@ export type Deposit = {
 }
 
 /** Full shape for the detail panel. */
-export type OrderDetail = Order & {
+// The detail query loads neither list-only embed, so they are left off here and tsc flags any reliance on them.
+export type OrderDetail = Omit<Order, 'recurring_charges' | 'order_events'> & {
   square_order_id: string | null
   closed_reason: string | null
   closed_at: string | null
@@ -117,8 +124,12 @@ const LINE_SELECT =
   'equipment:equipment_items(name,image_url,is_serialized),unit:equipment_units(asset_tag,serial_number))'
 
 const DELIVERY_LIST_SELECT =
-  'deliveries(id,leg_type,requires_driver,status,scheduled_date,window_start,window_end,window_label,' +
+  'deliveries(id,leg_type,requires_driver,status,scheduled_date,window_start,window_end,window_label,completed_at,' +
   'driver:drivers!deliveries_driver_id_fkey(first_name,last_name))'
+
+/** What the list card's progress track and next payment line read. */
+const PROGRESS_LIST_SELECT =
+  'order_events(to_status,to_payment_status,changed_at),recurring_charges(status,next_due_date)'
 
 const DELIVERY_DETAIL_SELECT =
   'deliveries(id,leg_type,requires_driver,status,scheduled_date,window_start,window_end,window_label,' +
@@ -132,7 +143,7 @@ const ORDER_BASE =
   'pickup_location:pickup_locations!rental_orders_pickup_location_id_fkey(name,address_line1,address_line2,address_city,address_state,address_zip)'
 
 export const ORDER_LIST_SELECT =
-  `${ORDER_BASE},customer:customers(full_name,phone,email),${LINE_SELECT},${DELIVERY_LIST_SELECT}`
+  `${ORDER_BASE},customer:customers(full_name,phone,email),${LINE_SELECT},${DELIVERY_LIST_SELECT},${PROGRESS_LIST_SELECT}`
 
 export const ORDER_DETAIL_SELECT =
   `${ORDER_BASE},square_order_id,closed_reason,closed_at,` +

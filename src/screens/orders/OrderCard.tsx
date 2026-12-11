@@ -3,12 +3,22 @@
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { ChevronRight, MapPin, Phone, Truck, Undo2 } from 'lucide-react'
 import ItemThumb from '../../components/ItemThumb'
+import ProgressTrack from '../../components/ProgressTrack'
 import { isReturnLeg, isStoreCollection } from '../../lib/legs'
+import { nextPayment, type NextPaymentTone } from '../../lib/nextPayment'
+import { orderProgress } from '../../lib/orderProgress'
 import { waitingStepLabel } from '../../lib/requestFlow'
 import { HOVER_OUTLINE, orderTone, TONE_CARD } from '../../lib/status'
+import { businessToday } from '../delivery/stopStatus'
 import { PICKUP_ELIGIBLE, type Order, type OrderDelivery } from './types'
-import { addressOf, ageLabel, amountOf, fmtDate, legSummary, lineStatus, unallocatedCount, unitLabel } from './format'
+import { addressOf, amountOf, legSummary, lineStatus, unallocatedCount, unitLabel } from './format'
 import { NextStepPill, PaymentBadge, SourceBadge, StatusBadge, TypeBadge, UnallocatedBadge } from './badges'
+
+const PAY_LINE: Record<NextPaymentTone, string> = {
+  plain: 'text-xs text-slate-500',
+  amber: 'text-xs font-medium rounded-full px-2 py-0.5 bg-amber-100 text-amber-900',
+  red: 'text-xs font-medium rounded-full px-2 py-0.5 bg-red-100 text-red-900',
+}
 
 type Props = {
   o: Order
@@ -34,6 +44,8 @@ export default function OrderCard({ o, selected, onOpen, onSchedulePickup, picku
   const canPickup = o.order_type === 'rental' && PICKUP_ELIGIBLE.has(o.status) && !pickup
   // A yellow row says what is left to do, as request cards do.
   const next = waitingStepLabel(o)
+  const stages = orderProgress(o)
+  const pay = nextPayment(o, businessToday())
 
   const open = () => onOpen(o.id)
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -51,11 +63,12 @@ export default function OrderCard({ o, selected, onOpen, onSchedulePickup, picku
       aria-expanded={selected}
       onClick={open}
       onKeyDown={onKey}
-      className={`group border border-l-4 rounded-xl p-4 flex items-start justify-between gap-4 cursor-pointer transition-colors ${TONE_CARD[orderTone(o)]} ${
+      // Details | track | price. Narrower than xl, the track takes its own row under the details.
+      className={`group border border-l-4 rounded-xl p-4 grid items-start gap-x-7 gap-y-3 grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,470px)_minmax(340px,1fr)_auto] cursor-pointer transition-colors ${TONE_CARD[orderTone(o)]} ${
         selected ? 'border-blue-400 ring-2 ring-blue-100' : `border-slate-200 ${HOVER_OUTLINE}`
       }`}
     >
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 col-start-1 row-start-1">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-medium">{o.customer?.full_name ?? 'Customer'}</span>
           <span className="text-xs text-slate-400">#{o.order_no}</span>
@@ -66,12 +79,12 @@ export default function OrderCard({ o, selected, onOpen, onSchedulePickup, picku
           <SourceBadge source={o.source} />
         </div>
 
-        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-slate-500">
+        <div className="mt-1 flex flex-col gap-0.5 text-sm text-slate-500">
           {o.customer?.phone && (
-            <span className="inline-flex items-center gap-1"><Phone size={13} className="text-slate-400" />{o.customer.phone}</span>
+            <span className="flex items-center gap-1"><Phone size={13} className="text-slate-400 shrink-0" />{o.customer.phone}</span>
           )}
           {address && (
-            <span className="inline-flex items-center gap-1 min-w-0"><MapPin size={13} className="text-slate-400 shrink-0" /><span className="truncate">{address}</span></span>
+            <span className="flex items-start gap-1 min-w-0"><MapPin size={13} className="text-slate-400 shrink-0 mt-[3px]" /><span className="min-w-0">{address}</span></span>
           )}
         </div>
 
@@ -119,17 +132,15 @@ export default function OrderCard({ o, selected, onOpen, onSchedulePickup, picku
         )}
       </div>
 
-      <div className="text-right shrink-0 flex flex-col items-end gap-1.5">
+      <ProgressTrack
+        stages={stages}
+        className="min-w-0 col-span-2 row-start-2 border-t border-slate-200 pt-3 xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:self-center xl:border-t-0 xl:pt-0"
+      />
+
+      <div className="col-start-2 row-start-1 xl:col-start-3 text-right flex flex-col items-end gap-1.5">
         {next && <NextStepPill label={next} />}
         <div className="font-semibold text-sm">{amountOf(o)}</div>
-        <div className="text-xs text-slate-400" title={new Date(o.created_at).toLocaleString()}>
-          {fmtDate(o.created_at)} · {ageLabel(o.created_at)}
-        </div>
-        {o.order_type === 'rental' && (o.start_date || o.end_date) && (
-          <div className="text-xs text-slate-500">
-            {fmtDate(o.start_date)} → {o.end_date ? fmtDate(o.end_date) : 'open'}
-          </div>
-        )}
+        {pay && <div className={PAY_LINE[pay.tone]}>{pay.text}</div>}
         {canPickup && (
           <button
             type="button"
