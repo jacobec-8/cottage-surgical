@@ -6,9 +6,7 @@ import { supabase } from '../../lib/supabase'
 import { TONE_EDGE, TONE_PILL } from '../../lib/status'
 import { businessToday } from '../delivery/stopStatus'
 import { nextStepChip, rentalNextStep, rentalSortKey, type ActiveRental } from './nextStep'
-
-/** Out with a customer: the same set as the "Out with customers" tile. */
-export const ACTIVE_RENTAL_STATUSES = ['active', 'delivered', 'overdue', 'pickup_scheduled'] as const
+import { ACTIVE_RENTAL_STATUSES } from './outWithCustomers'
 
 type Row = ActiveRental & {
   id: string

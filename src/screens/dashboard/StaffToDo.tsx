@@ -1,23 +1,20 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, CreditCard, Truck } from 'lucide-react'
+import { ChevronRight, CreditCard } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { supabase } from '../../lib/supabase'
 import { businessToday } from '../delivery/stopStatus'
-import { ACTIVE_RENTAL_STATUSES } from './ActiveRentals'
-import { paymentsToCollect, pickupsComingUp, type CounterPickup, type ToDoRental, type ToDoRow } from './toDo'
+import { ACTIVE_RENTAL_STATUSES } from './outWithCustomers'
+import { paymentsToCollect, type ToDoRental, type ToDoRow } from './toDo'
 
-const LINES = 'rental_line_items(quantity,equipment:equipment_items(name))'
 const RENTAL_SELECT =
-  `id,status,end_date,customer:customers(full_name,phone),${LINES},recurring_charges(status,next_due_date,amount),` +
-  'deliveries(leg_type,requires_driver,status,scheduled_date,driver:drivers!deliveries_driver_id_fkey(first_name))'
-const COUNTER_SELECT = `scheduled_date,order:rental_orders(id,payment_status,customer:customers(full_name,phone),${LINES})`
+  'id,status,end_date,customer:customers(full_name,phone),rental_line_items(quantity,equipment:equipment_items(name)),' +
+  'recurring_charges(status,next_due_date,amount)'
 
 /**
- * First thing at login: the monthly payments staff have to collect, and the
- * pickups coming up. Rows open the order, where the payment is taken or the
- * pickup booked.
+ * First thing at login: the monthly payments staff have to collect. Rows open
+ * the order, where the payment is taken. Pickups have their own panel above.
  */
 export default function StaffToDo({ locationId, onOpen }: { locationId: string | null; onOpen: (orderId: string) => void }) {
   const today = businessToday()
@@ -26,26 +23,20 @@ export default function StaffToDo({ locationId, onOpen }: { locationId: string |
     refetchInterval: 30_000, // fallback behind app realtime
     queryFn: async () => {
       let rentals = supabase.from('rental_orders').select(RENTAL_SELECT).eq('order_type', 'rental').in('status', [...ACTIVE_RENTAL_STATUSES])
-      let counter = supabase.from('deliveries').select(COUNTER_SELECT).eq('leg_type', 'pickup').eq('requires_driver', false).in('status', ['pending', 'scheduled'])
-      if (locationId) { rentals = rentals.eq('location_id', locationId); counter = counter.eq('location_id', locationId) }
-      const [r, c] = await Promise.all([rentals, counter])
-      if (r.error) throw r.error
-      if (c.error) throw c.error
-      return { rentals: (r.data ?? []) as unknown as ToDoRental[], counter: (c.data ?? []) as unknown as CounterPickup[] }
+      if (locationId) rentals = rentals.eq('location_id', locationId)
+      const { data: rows, error } = await rentals
+      if (error) throw error
+      return (rows ?? []) as unknown as ToDoRental[]
     },
   })
-  const payments = data.data ? paymentsToCollect(data.data.rentals, today) : []
-  const pickups = data.data ? pickupsComingUp(data.data.rentals, data.data.counter, today) : []
+  const payments = data.data ? paymentsToCollect(data.data, today) : []
 
   if (data.error) return <div role="alert" className="mb-6 text-sm text-red-600">Couldn’t load what’s due. Please refresh.</div>
   return (
-    <div className="mb-8 grid gap-4 lg:grid-cols-2">
+    <div className="mb-8">
       <ToDoList id="payments-due" icon={<CreditCard size={18} />} title="Monthly payments to collect" loading={data.isLoading}
         hint="Late, or due in the next 7 days. Nothing is charged automatically: take each payment and mark it paid."
         empty="No monthly payments due this week." rows={payments} onOpen={onOpen} />
-      <ToDoList id="pickups-coming" icon={<Truck size={18} />} title="Pickups" loading={data.isLoading}
-        hint="Equipment coming back, and customers coming in to collect."
-        empty="No pickups coming up this week." rows={pickups} onOpen={onOpen} />
     </div>
   )
 }
