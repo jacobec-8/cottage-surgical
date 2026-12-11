@@ -1,6 +1,7 @@
 import type { DriverWithLocations } from '../../lib/driverLocations'
 import type { StopAttempt } from './stopStatus'
 import type { RentalAgreementState } from '../../lib/rentalAgreement'
+import type { ProgressEvent, ProgressLeg } from '../../lib/orderProgress'
 
 type Photo = { storage_path: string; captured_at: string; notes: string | null }
 
@@ -31,6 +32,15 @@ export type Deliv = {
     rental_line_items: { quantity: number; equipment: { name: string; image_url?: string | null } | null }[]
     /** Rentals only (159). */
     rental_agreement?: RentalAgreementState | RentalAgreementState[] | null
+    /** The staff board only (BOARD_STOP_SELECT): what its progress track reads. */
+    order_type?: string
+    status?: string
+    source?: string | null
+    fulfillment_method?: string | null
+    created_at?: string
+    end_date?: string | null
+    deliveries?: ProgressLeg[]
+    order_events?: ProgressEvent[] | null
   } | null
   delivery_photos: Photo[]
   attempts: StopAttempt[]

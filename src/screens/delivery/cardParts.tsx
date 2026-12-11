@@ -5,10 +5,11 @@ import type { KeyboardEvent, MouseEvent } from 'react'
 import { ChevronRight } from 'lucide-react'
 import type { StopContact } from '../../lib/useDriverStopContacts'
 import type { Deliv } from './types'
+import { shortDate } from './stopDays'
 
 export type OpenStop = (orderId: string, deliveryId: string) => void
 
-type LifecycleResult = { ok?: boolean; reason?: string; unallocated?: number; active_order_no?: number } | null
+type LifecycleResult = { ok?: boolean; reason?: string; unallocated?: number; active_order_no?: number; scheduled_date?: string } | null
 
 /** Staff-readable text for a refused start/complete RPC. */
 export function lifecycleError(data: LifecycleResult): string {
@@ -20,6 +21,9 @@ export function lifecycleError(data: LifecycleResult): string {
     case 'photo_missing': return 'The proof photo didn’t upload. Take the photo again.'
     case 'photo_invalid': return 'That photo doesn’t belong to this stop. Take the photo again.'
     case 'bad_state': return 'This stop isn’t in a state that can be completed.'
+    case 'not_stop_day': return data?.scheduled_date
+      ? `This stop starts on ${shortDate(data.scheduled_date)}. If it’s going today, ask the store to move it.`
+      : 'This stop isn’t booked for today. If it’s going today, ask the store to move it.'
     case 'driver_busy': return `Finish your current stop${data?.active_order_no ? ` (#${data.active_order_no})` : ''} before starting another.`
     case 'unallocated': {
       const n = data.unallocated ?? 0
