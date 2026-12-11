@@ -8,6 +8,7 @@ import type { Deposit, OrderDelivery, OrderDetail, OrderLine, RecurringCharge } 
 import { addressOf, driverName, fmtDate, fmtDateTime, fmtMoney, lineStatus, unitLabel, windowOf } from './format'
 import { UnitCell } from './UnitCell'
 import { canScanUnit } from './unitScan'
+import { formatPhone, phoneHref } from '../../lib/phoneDisplay'
 import { useAllocateLine } from './useAllocateLine'
 import { useSettleDeposit, type DepositOutcome } from './useSettleDeposit'
 
@@ -33,6 +34,15 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 /** `customerHref`: where "Open customer" goes; omitted for viewers who can't open the Customers page. */
+/** 704-555-0142 with a phone icon, tapping to call; a number that can't be dialled is shown as typed. */
+function PhoneLine({ phone }: { phone: string }) {
+  const href = phoneHref(phone)
+  const text = formatPhone(phone)
+  const icon = <Phone size={14} aria-hidden="true" />
+  if (!href) return <span className="flex items-center gap-2 text-slate-600 tabular-nums">{icon}{text}</span>
+  return <a href={href} className="flex items-center gap-2 font-medium text-blue-600 hover:underline tabular-nums">{icon}{text}</a>
+}
+
 export function CustomerSection({ o, customerHref }: { o: OrderDetail; customerHref?: string | null }) {
   const c = o.customer
   const address = addressOf(o)
@@ -47,11 +57,9 @@ export function CustomerSection({ o, customerHref }: { o: OrderDetail; customerH
           <span className="font-medium">{c?.full_name ?? 'Customer'}</span>
           {customerHref && <Link href={customerHref} className="shrink-0 text-xs text-blue-600 hover:underline">Open customer</Link>}
         </div>
-        {c?.phone && (
-          <a href={`tel:${c.phone}`} className="flex items-center gap-2 text-slate-600 hover:text-blue-600"><Phone size={14} />{c.phone}</a>
-        )}
+        {c?.phone && <PhoneLine phone={c.phone} />}
         {c?.email && (
-          <a href={`mailto:${c.email}`} className="flex items-center gap-2 text-slate-600 hover:text-blue-600 break-all"><Mail size={14} />{c.email}</a>
+          <a href={`mailto:${c.email}`} className="flex items-center gap-2 font-medium text-blue-600 hover:underline break-all"><Mail size={14} aria-hidden="true" />{c.email}</a>
         )}
         <div className="flex items-start gap-2 text-slate-600 pt-1 border-t border-slate-100">
           <MapPin size={14} className="mt-0.5 shrink-0" />

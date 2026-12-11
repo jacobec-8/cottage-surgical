@@ -4,10 +4,11 @@ import { useStaffModuleAccess } from '../../lib/useStaffModuleAccess'
 import { SELECTED_CUSTOMER_PARAM } from '../customers/useSelectedCustomer'
 import { nextStep } from '../../lib/requestFlow'
 import type { OrderDetail } from './types'
-import { fmtDate, orderPaymentState, paymentStateLabel } from './format'
+import { fmtDate } from './format'
 import { CustomerSection, Section } from './DetailSections'
 import MarkPaidForm from './MarkPaidForm'
 import AgreementSection from './AgreementSection'
+import PaymentBox from './PaymentBox'
 import { amountDue, depositHeld } from './paymentDue'
 import type { SettablePaymentState, usePaymentState } from './usePaymentState'
 
@@ -25,11 +26,7 @@ export default function OrderFacts({ o, payment, backofficeLinks }: { o: OrderDe
     <>
       <CustomerSection o={o} customerHref={backofficeLinks && access.canAccess('customers') && o.customer?.id ? `/customers?${SELECTED_CUSTOMER_PARAM}=${o.customer.id}` : null} />
       <Section title="Payment">
-        <div className="text-sm text-slate-800">
-          {backofficeLinks
-            ? <PaymentStateSetting payment={payment} />
-            : paymentStateLabel(orderPaymentState(o.payment_status, o.payment_preference))}
-        </div>
+        <PaymentBox o={o} payment={payment} editable={backofficeLinks} />
         {payment.confirming && !(backofficeLinks && nextStep(o) === 'pay') && (
           <MarkPaidForm method={PAID_LABEL[payment.confirming]} due={amountDue(o)} deposit={depositHeld(o.deposits)} pending={payment.pending}
             onConfirm={payment.confirm} onCancel={payment.cancel} />
@@ -38,23 +35,5 @@ export default function OrderFacts({ o, payment, backofficeLinks }: { o: OrderDe
       </Section>
       {backofficeLinks && <AgreementSection o={o} />}
     </>
-  )
-}
-
-/** The store takes every payment that isn't online, in person or by phone (129, 157). */
-function PaymentStateSetting({ payment }: { payment: Payment }) {
-  if (payment.stored === 'refunded') return <span>{paymentStateLabel(payment.stored)}</span>
-  return (
-    <select
-      aria-label="Payment state"
-      value={payment.value}
-      disabled={payment.pending}
-      onChange={(event) => payment.choose(event.target.value as SettablePaymentState)}
-      className="w-full min-w-32 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
-    >
-      <option value="not_paid">Not Paid</option>
-      <option value="paid_online">Paid Online</option>
-      <option value="paid_in_store">Paid In Store</option>
-    </select>
   )
 }

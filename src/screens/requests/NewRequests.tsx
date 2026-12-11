@@ -4,6 +4,7 @@ import { useState } from 'react'
 import RequestActions from './RequestActions'
 import RequestCard, { ShortageNote } from './RequestCard'
 import type { useRequests } from './useRequests'
+import { declinesInStepBox } from './stepAction'
 
 type Requests = ReturnType<typeof useRequests>
 
@@ -49,14 +50,16 @@ export default function NewRequests({ requests, selected, onOpen, showEmpty = fa
   )
 }
 
-/** Decline inside the order panel when the open order is a request; the next step is above, in RequestFlow. */
+/** Decline inside the order panel when the open order is a request and its step box doesn't offer it; the next step is above, in RequestFlow. */
 export function RequestPanelActions({ requests, orderId }: { requests: Requests; orderId: string }) {
   const r = requests.rows.find((row) => row.id === orderId)
   if (!r) return null
   const s = requests.stateOf(r)
+  // A paid delivery request has Decline beside "Approve & schedule delivery" in the step box.
+  const inStepBox = declinesInStepBox({ ...r, status: 'requested', deliveries: [] })
   return (
     <div className="flex w-full flex-col gap-2">
-      <div><RequestActions onDecline={() => requests.decline(r.id)} busy={s.busy} /></div>
+      {!inStepBox && <div><RequestActions onDecline={() => requests.decline(r.id)} busy={s.busy} /></div>}
       {s.blocked && <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900"><ShortageNote s={s} /></p>}
       {requests.error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-700">{requests.error}</p>}
       {requests.note && <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm text-emerald-800">{requests.note}</p>}
