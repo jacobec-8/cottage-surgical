@@ -274,13 +274,18 @@ RESET ROLE; SELECT test_as(NULL);
 SELECT test_assert(:'c'::jsonb->>'reason' = 'just_paid' AND (SELECT bool_and(status = 'requested' AND payment_status = 'paid') FROM rental_orders WHERE id IN (:'ro', :'po')),
   'a checkout paid just before the cancel is kept, and staff are told');
 SELECT test_calls('POST %/refunds') AS refunds_before \gset
+-- A paid order's method can't change any more (163); orders switched before 163 still exist, so set one up with the lock off.
+ALTER TABLE rental_orders DISABLE TRIGGER zz_payment_status_lock;
 UPDATE rental_orders SET payment_preference = 'in_store' WHERE id = :'po';
+ALTER TABLE rental_orders ENABLE TRIGGER zz_payment_status_lock;
 SELECT test_as(:'staff'); SET ROLE authenticated;
 SELECT cancel_order(:'po', 'Marked paid in store') AS c \gset
 RESET ROLE; SELECT test_as(NULL);
 SELECT test_assert(:'c'::jsonb->>'reason' = 'refund_amount_unknown' AND test_calls('POST %/refunds') = :refunds_before AND (SELECT status FROM rental_orders WHERE id = :'po') = 'requested',
   'a share staff moved off the card isn''t refunded out of the other order''s payment');
+ALTER TABLE rental_orders DISABLE TRIGGER zz_payment_status_lock;
 UPDATE rental_orders SET payment_preference = 'online' WHERE id = :'po';
+ALTER TABLE rental_orders ENABLE TRIGGER zz_payment_status_lock;
 SELECT test_as(:'staff'); SET ROLE authenticated;
 SELECT cancel_order(:'po', 'Customer changed their mind') AS c \gset
 SELECT cancel_order(:'ro', 'Customer changed their mind');

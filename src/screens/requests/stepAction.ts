@@ -5,6 +5,7 @@
 //   delivery_stop:  approved, but the delivery stop has no driver yet.
 //   pickup_new:     a rental out with the customer: book its return pickup.
 //   pickup_stop:    the return pickup exists but has no driver yet.
+// A rental out with the customer also gets its pickup step under an unpaid order's payment step.
 
 import { isReturnLeg } from '../../lib/legs.ts'
 import { nextStep, type FlowOrder } from '../../lib/requestFlow.ts'
@@ -23,12 +24,29 @@ function returnStep(o: StepOrder): StepAction | null {
   return back.some((leg) => leg.status === 'pending') ? 'pickup_stop' : null
 }
 
-/** The action under the track; null when nothing waits on staff. */
-export function stepAction(o: StepOrder): StepAction | null {
+function primaryStep(o: StepOrder): StepAction | null {
   const step = nextStep(o)
   if (step === 'pay' || step === 'ready' || step === 'handover') return step
   if (step === 'schedule') return o.status === 'requested' ? 'approve' : 'delivery_stop'
-  return returnStep(o)
+  return null
+}
+
+const PICKUP_ACTIONS: ReadonlySet<StepAction> = new Set(['pickup_new', 'pickup_stop'])
+
+/**
+ * Every action under the track, the ringed one first. A rental out with the
+ * customer can always book its return, even while payment is still owed.
+ */
+export function stepActions(o: StepOrder): StepAction[] {
+  const first = primaryStep(o)
+  const back = returnStep(o)
+  if (!first) return back ? [back] : []
+  return back && !PICKUP_ACTIONS.has(first) ? [first, back] : [first]
+}
+
+/** The ringed action under the track; null when nothing waits on staff. */
+export function stepAction(o: StepOrder): StepAction | null {
+  return stepActions(o)[0] ?? null
 }
 
 /** True when Decline sits in the step box, beside "Approve & schedule delivery". */

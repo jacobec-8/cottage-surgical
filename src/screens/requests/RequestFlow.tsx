@@ -15,7 +15,7 @@ import type { OrderDetail } from '../orders/types'
 import type { usePaymentState } from '../orders/usePaymentState'
 import { lifecycleError } from '../delivery/cardParts'
 import { confirmRequest } from './confirmRequest'
-import { stepAction, type StepAction } from './stepAction'
+import { stepActions, type StepAction } from './stepAction'
 import ApproveStep from './ApproveStep'
 import PickupStep from './PickupStep'
 import StopStep from './StopStep'
@@ -31,15 +31,20 @@ const BUTTON = 'inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-blue-600
  * (owner's board, 2026-12-10, item 8). Delivery: take payment, then approve
  * and schedule the driver, date and time. In store: get it ready, take payment
  * at the counter, hand it over. A rental out with the customer: book its
- * return pickup. Nothing ahead of payment is offered; a rental also waits for
+ * return pickup, also while payment is still owed (under the payment step).
+ * Nothing goes out ahead of payment; a rental also waits for
  * the customer's rental agreement before a driver or the hand-over (159).
  */
 export default function RequestFlow({ o, payment, onMessage }: StepProps & { payment: Payment }) {
-  const action = stepAction(o)
+  const actions = stepActions(o)
   return (
     <section aria-label="Order progress and next step" className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-4">
-      <ProgressTrack stages={orderProgress(o)} className={action ? 'border-b border-blue-200 pb-3.5' : ''} />
-      {action && <StepBody action={action} o={o} payment={payment} onMessage={onMessage} />}
+      <ProgressTrack stages={orderProgress(o)} className={actions.length > 0 ? 'border-b border-blue-200 pb-3.5' : ''} />
+      {actions.map((action, i) => (
+        <div key={action} className={i > 0 ? 'border-t border-blue-200 pt-3' : ''}>
+          <StepBody action={action} o={o} payment={payment} onMessage={onMessage} />
+        </div>
+      ))}
     </section>
   )
 }

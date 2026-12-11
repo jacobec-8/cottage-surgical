@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { declinesInStepBox, stepAction, type StepOrder } from '../../src/screens/requests/stepAction.ts'
+import { declinesInStepBox, stepAction, stepActions, type StepOrder } from '../../src/screens/requests/stepAction.ts'
 import { inlineScheduleProblems, type InlineScheduleValues } from '../../src/screens/requests/scheduleChecks.ts'
 
 // Items 8 (owner's board, 2026-12-10): under the order's progress track, the
@@ -44,6 +44,28 @@ test('a rental out with the customer books its return pickup', () => {
   for (const status of ['delivered', 'active', 'overdue']) {
     assert.equal(stepAction(order({ status, deliveries: [leg('delivery', 'completed')] })), 'pickup_new', status)
   }
+})
+
+test('an unpaid rental out with the customer takes payment and can still book its pickup', () => {
+  const out = leg('delivery', 'completed')
+  for (const status of ['active', 'overdue', 'delivered']) {
+    const unpaid = order({ status, payment_status: 'unpaid', deliveries: [out] })
+    assert.equal(stepAction(unpaid), 'pay', status)
+    assert.deepEqual(stepActions(unpaid), ['pay', 'pickup_new'], status)
+  }
+  // Its return pickup exists without a driver: payment, then that stop.
+  const pending = order({ status: 'pickup_scheduled', payment_status: 'unpaid', deliveries: [out, leg('pickup', 'pending')] })
+  assert.deepEqual(stepActions(pending), ['pay', 'pickup_stop'])
+  // A booked pickup needs nothing more.
+  const booked = order({ status: 'pickup_scheduled', payment_status: 'unpaid', deliveries: [out, leg('pickup', 'scheduled')] })
+  assert.deepEqual(stepActions(booked), ['pay'])
+})
+
+test('one action, or none, everywhere else', () => {
+  assert.deepEqual(stepActions(order()), ['approve'])
+  assert.deepEqual(stepActions(order({ status: 'active', deliveries: [leg('delivery', 'completed')] })), ['pickup_new'])
+  assert.deepEqual(stepActions(order({ payment_status: 'unpaid' })), ['pay'])
+  assert.deepEqual(stepActions(order({ status: 'closed' })), [])
 })
 
 test('a return pickup still without a driver opens that stop; a booked one needs nothing', () => {
