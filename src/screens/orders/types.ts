@@ -87,7 +87,7 @@ export type Order = {
   recurring_charges?: { status: string; next_due_date: string | null }[]
 }
 
-export type OrderEvent = { to_status: string | null; to_payment_status: string | null; changed_at: string }
+export type OrderEvent = { to_status: string | null; to_payment_status: string | null; changed_at: string; changed_by?: string | null }
 
 export type RecurringCharge = {
   id: string
@@ -107,8 +107,10 @@ export type Deposit = {
 }
 
 /** Full shape for the detail panel. */
-// The detail query loads neither list-only embed, so they are left off here and tsc flags any reliance on them.
+// recurring_charges has a fuller shape here than on the list; order_events also names who made each change.
 export type OrderDetail = Omit<Order, 'recurring_charges' | 'order_events'> & {
+  /** Status and payment changes: they date the progress track and the payment lock line. */
+  order_events: OrderEvent[]
   square_order_id: string | null
   closed_reason: string | null
   closed_at: string | null
@@ -152,6 +154,7 @@ export const ORDER_DETAIL_SELECT =
   `${LINE_SELECT},${DELIVERY_DETAIL_SELECT},` +
   'recurring_charges(id,amount,status,billing_start,billing_end,next_due_date,last_billed_on),' +
   'deposits(id,amount,status,held_at),' +
+  'order_events(to_status,to_payment_status,changed_at,changed_by),' +
   'rental_agreement:rental_agreements(required,accepted_at,accepted_name,accepted_via,emailed_at,emailed_to,email_count)'
 
 /** Order statuses that may have a pickup queued from the Orders screen. */

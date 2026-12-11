@@ -6,14 +6,11 @@ import { FileText, Loader2, Pencil, X } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { useDialogFocus } from '../../lib/useDialogFocus'
 import { useSlideClose } from '../../lib/useSlideClose'
-import { isReturnLeg } from '../../lib/legs'
-import { PICKUP_ELIGIBLE, type OrderDetail } from './types'
+import type { OrderDetail } from './types'
 import { ageLabel, amountOf, fmtDate, fmtDateTime, fmtMoney, sourceLabel, unallocatedCount } from './format'
 import { PaymentBadge, SourceBadge, StatusBadge, TypeBadge, UnallocatedBadge } from './badges'
 import { BillingSection, DeliveriesSection, Field, LinesSection, Section } from './DetailSections'
 import { useOrderDetail } from './useOrderDetail'
-import { useSchedulePickup } from './useSchedulePickup'
-import ReturnAddressForm from './ReturnAddressForm'
 import { useVerifyPayment } from './useVerifyPayment'
 import { useCloseOrder } from './useCloseOrder'
 import CloseOutControls from './CloseOutControls'
@@ -92,14 +89,9 @@ function CardBody({ o, onClose, actions, focusDeliveryId }: BodyProps) {
   const setMsg = (text: string, tone?: 'error') => setNote({ text, error: tone === 'error' })
   const payment = usePaymentState(o, setMsg)
   const [editing, setEditing] = useState(false)
-  const schedulePickup = useSchedulePickup(setMsg)
-  const [askAddress, setAskAddress] = useState(false)
-  const hasAddress = Boolean(o.address_line1?.trim() && o.address_city?.trim())
   const verify = useVerifyPayment(o.id, setMsg)
   const closeOrder = useCloseOrder(setMsg)
   const isClosed = o.status === 'cancelled' || o.status === 'closed'
-  const hasOpenPickup = o.deliveries.some((d) => isReturnLeg(d) && d.status !== 'cancelled')
-  const canPickup = o.order_type === 'rental' && PICKUP_ELIGIBLE.has(o.status) && !hasOpenPickup
   const canVerify = o.status === 'pending_payment'
   const isRental = o.order_type === 'rental'
   const isRequest = o.status === 'requested' // nothing is allocated until Confirm
@@ -139,13 +131,6 @@ function CardBody({ o, onClose, actions, focusDeliveryId }: BodyProps) {
 
       <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
         <div role="tabpanel" className="space-y-5 px-5 py-5 sm:px-7 lg:overflow-y-auto">
-          {canPickup && askAddress && (
-            <ReturnAddressForm
-              busy={schedulePickup.isPending}
-              onCancel={() => setAskAddress(false)}
-              onSubmit={(address) => schedulePickup.mutate({ orderId: o.id, address }, { onSuccess: () => setAskAddress(false) })}
-            />
-          )}
           {msg && (note.error
             ? <p role="alert" className="text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5">{msg}</p>
             : <p role="status" className="text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">{msg}</p>)}
@@ -218,16 +203,6 @@ function CardBody({ o, onClose, actions, focusDeliveryId }: BodyProps) {
           busy={closeOrder.isPending}
           onConfirm={(kind, reason) => closeOrder.mutate({ kind, orderId: o.id, reason })}
         />}
-        {canPickup && (
-          <button
-            type="button"
-            onClick={() => (hasAddress ? schedulePickup.mutate({ orderId: o.id }) : setAskAddress(true))}
-            disabled={schedulePickup.isPending}
-            className={AMBER_BUTTON}
-          >
-            {schedulePickup.isPending ? 'Scheduling…' : 'Schedule pickup'}
-          </button>
-        )}
       </footer>
       {editing && (
         <EditRentalModal
