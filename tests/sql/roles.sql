@@ -969,6 +969,13 @@ UPDATE deliveries SET address_line1 = '1 Main St', address_city = 'Woodbury' WHE
 UPDATE rental_orders SET payment_status = 'paid' WHERE id = 'a5000000-0000-0000-0000-0000000000a1';  -- equipment leaves only on a paid order (140)
 UPDATE rental_agreements SET accepted_at = now(), accepted_via = 'website', agreement_text = rental_agreement_body()
  WHERE order_id = 'a5000000-0000-0000-0000-0000000000a1';  -- and an accepted rental agreement (159)
+-- A stop starts only on its own day in store time (164): tomorrow's is refused, then it is moved to today.
+SELECT test_as('a2000000-0000-0000-0000-000000000004'); SET ROLE authenticated;
+SELECT test_assert((start_delivery('a6000000-0000-0000-0000-0000000000a1'))->>'reason' = 'not_stop_day', 'a driver can''t start tomorrow''s stop today');
+RESET ROLE;
+SELECT test_as('');
+SELECT test_assert((SELECT status FROM deliveries WHERE id = 'a6000000-0000-0000-0000-0000000000a1') = 'scheduled', 'a refused early start changes nothing');
+UPDATE deliveries SET scheduled_date = (now() AT TIME ZONE 'America/New_York')::date WHERE id = 'a6000000-0000-0000-0000-0000000000a1';
 SELECT test_as('a2000000-0000-0000-0000-000000000004'); SET ROLE authenticated;
 CREATE TEMP TABLE sec_drive AS SELECT start_delivery('a6000000-0000-0000-0000-0000000000a1') AS r;
 RESET ROLE;
@@ -1068,7 +1075,7 @@ RESET ROLE;
 SELECT test_as('');
 SELECT test_assert((SELECT address_line1 = '2 Main St' FROM deliveries WHERE id = 'a6000000-0000-0000-0000-0000000000f1'), 'fixing an unpaid stop''s address is not a hand-over');
 SELECT test_assert((SELECT driver_id = 'a3000000-0000-0000-0000-000000000001' FROM deliveries WHERE id = 'a6000000-0000-0000-0000-0000000000f3'), 'a driver collecting equipment back needs no payment');
-UPDATE deliveries SET driver_id = 'a3000000-0000-0000-0000-000000000001', status = 'scheduled' WHERE id = 'a6000000-0000-0000-0000-0000000000f1';
+UPDATE deliveries SET driver_id = 'a3000000-0000-0000-0000-000000000001', status = 'scheduled', scheduled_date = (now() AT TIME ZONE 'America/New_York')::date WHERE id = 'a6000000-0000-0000-0000-0000000000f1';
 SELECT test_as('a2000000-0000-0000-0000-000000000004'); SET ROLE authenticated;
 SELECT test_assert((start_delivery('a6000000-0000-0000-0000-0000000000f1'))->>'reason' = 'payment_required', 'a driver can''t set out with an unpaid delivery');
 RESET ROLE;
