@@ -52,6 +52,18 @@ export function passwordProblems(password: string): FieldProblem[] {
 export type LocationValues = {
   name: string; line1: string; city: string; state: string; zip: string; phone: string
   deliveryZips: string; fulfillmentMode: string; deliversAnywhere: boolean; replyTo: string
+  reviewUrl?: string
+}
+
+/** The pharmacy's review link (165), held to the same rule as the database check. */
+export const REVIEW_URL_MAX = 500
+const REVIEW_URL = /^https:\/\/[^\s<>"]+$/i
+
+function reviewUrlProblem(value: string | undefined): FieldProblem | null {
+  const text = (value ?? '').trim()
+  if (!text) return null
+  if (text.length > REVIEW_URL_MAX) return { field: 'reviewUrl', message: 'Keep the link under 500 characters.' }
+  return REVIEW_URL.test(text) ? null : { field: 'reviewUrl', message: 'Enter the full link, starting with https://' }
 }
 
 /** Pharmacy details, with the same address rules as onboarding (ODD-004). */
@@ -70,6 +82,7 @@ export function locationProblems(l: LocationValues): FieldProblem[] {
     l.fulfillmentMode === 'pickup_and_delivery' && zips !== null && zips.length === 0 && !l.deliversAnywhere
       && { field: 'deliveryZips', message: 'Enter the ZIP codes this store delivers to.' },
     rules.email(l.replyTo, 'replyTo'),
+    reviewUrlProblem(l.reviewUrl),
   )
 }
 

@@ -140,6 +140,12 @@ test('pharmacy details, new location users and business contact', () => {
   assert.deepEqual(fields(bad), ['name', 'line1', 'state', 'zip', 'deliveryZips', 'replyTo'])
   assert.equal(messageFor(bad, 'zip'), 'Enter a 5-digit ZIP code.')
   assert.equal(messageFor(locationProblems({ ...ok, deliveryZips: '' }), 'deliveryZips'), 'Enter the ZIP codes this store delivers to.')
+  // Review link (165): optional; when given, a full https:// link with no spaces.
+  assert.deepEqual(locationProblems({ ...ok, reviewUrl: '' }), [])
+  assert.deepEqual(locationProblems({ ...ok, reviewUrl: ' https://g.page/r/CottageSurgical/review ' }), [])
+  for (const reviewUrl of ['google review page', 'g.page/r/abc/review', 'http://g.page/r/abc/review', 'https://g.page/r/a b', 'https://'])
+    assert.equal(messageFor(locationProblems({ ...ok, reviewUrl }), 'reviewUrl'), 'Enter the full link, starting with https://', reviewUrl)
+  assert.equal(messageFor(locationProblems({ ...ok, reviewUrl: `https://example.com/${'a'.repeat(500)}` }), 'reviewUrl'), 'Keep the link under 500 characters.')
 
   assert.equal(messageFor(locationUserProblems([]), null), 'Add at least one user.')
   const users = locationUserProblems([{ id: 'a', username: '', password: '' }, { id: 'b', username: 'ok-user', password: LONG }, { id: 'c', username: 'Root', password: SHORT }])
