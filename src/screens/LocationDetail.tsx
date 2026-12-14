@@ -45,6 +45,7 @@ type Location = {
   delivers_anywhere: boolean
   email_display_name: string | null
   reply_to_email: string | null
+  review_url: string | null
   on_website: boolean
   business: { id: string; name: string } | null
   users: LocationUser[]
@@ -77,7 +78,7 @@ export default function LocationDetail({ locationId }: { locationId: string }) {
     name: '', line1: '', line2: '', city: '', state: 'NY', zip: '', phone: '', notes: '',
     fulfillmentMode: 'pickup_and_delivery' as Location['fulfillment_mode'],
     partnerType: 'owned' as Location['partner_type'], active: true,
-    deliveryZips: '', deliversAnywhere: false, emailName: '', replyTo: '',
+    deliveryZips: '', deliversAnywhere: false, emailName: '', replyTo: '', reviewUrl: '',
   })
   const [userDrafts, setUserDrafts] = useState<UserDraft[]>([])
 
@@ -86,7 +87,7 @@ export default function LocationDetail({ locationId }: { locationId: string }) {
     queryFn: async () => {
       const { data, error } = await supabase.from('pickup_locations').select(
         'id,name,address_line1,address_line2,address_city,address_state,address_zip,phone,instructions,' +
-        'fulfillment_mode,partner_type,is_active,delivery_zips,delivers_anywhere,email_display_name,reply_to_email,on_website,business:businesses(id,name),' +
+        'fulfillment_mode,partner_type,is_active,delivery_zips,delivers_anywhere,email_display_name,reply_to_email,review_url,on_website,business:businesses(id,name),' +
         'users:profiles!profiles_location_id_fkey(id,email,full_name,phone,role,is_active)',
       ).eq('id', locationId).maybeSingle()
       if (error) throw error
@@ -116,6 +117,7 @@ export default function LocationDetail({ locationId }: { locationId: string }) {
       active: value.is_active,
       deliveryZips: (value.delivery_zips ?? []).join(', '), deliversAnywhere: value.delivers_anywhere ?? false,
       emailName: value.email_display_name ?? '', replyTo: value.reply_to_email ?? '',
+      reviewUrl: value.review_url ?? '',
     })
   }, [location.data])
 
@@ -133,6 +135,7 @@ export default function LocationDetail({ locationId }: { locationId: string }) {
         delivery_zips: form.fulfillmentMode === 'pickup_and_delivery' ? zips : [],
         delivers_anywhere: form.fulfillmentMode === 'pickup_and_delivery' && form.deliversAnywhere,
         email_display_name: form.emailName.trim() || null, reply_to_email: form.replyTo.trim() || null,
+        review_url: form.reviewUrl.trim() || null,
       }).eq('id', locationId).select('id')
       if (error) throw error
       ensureChanged(changed)
@@ -205,7 +208,7 @@ export default function LocationDetail({ locationId }: { locationId: string }) {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]">
         <SaveForm aria-label="Location details" onSave={() => save.mutateAsync()}
-          validate={() => locationProblems({ name: form.name, line1: form.line1, city: form.city, state: form.state, zip: form.zip, phone: form.phone, deliveryZips: form.deliveryZips, fulfillmentMode: form.fulfillmentMode, deliversAnywhere: form.deliversAnywhere, replyTo: form.replyTo })} savedMessage="Location details saved." errorClassName="mt-3" className="rounded-2xl border border-slate-200 bg-white p-5">
+          validate={() => locationProblems({ name: form.name, line1: form.line1, city: form.city, state: form.state, zip: form.zip, phone: form.phone, deliveryZips: form.deliveryZips, fulfillmentMode: form.fulfillmentMode, deliversAnywhere: form.deliversAnywhere, replyTo: form.replyTo, reviewUrl: form.reviewUrl })} savedMessage="Location details saved." errorClassName="mt-3" className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-5 flex items-center gap-2"><MapPin size={18} className="text-blue-600" /><h2 className="text-lg font-semibold">Location details</h2></div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Field label="Shop name"><Checked name="name"><input className={INPUT} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Checked></Field></div>
@@ -222,6 +225,7 @@ export default function LocationDetail({ locationId }: { locationId: string }) {
             {form.fulfillmentMode === 'pickup_and_delivery' && <div className="sm:col-span-2"><Field label="Delivery ZIP codes"><Checked name="deliveryZips"><input className={INPUT} value={form.deliveryZips} placeholder="e.g. 11954, 11930" onChange={(event) => setForm({ ...form, deliveryZips: event.target.value })} /></Checked></Field><p className="mt-1 text-xs text-slate-500">Website deliveries for these ZIP codes go to this store only.</p><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={form.deliversAnywhere} onChange={(event) => setForm({ ...form, deliversAnywhere: event.target.checked })} /> <span>Default delivery location<span className="block text-xs text-slate-500">Takes delivery orders from ZIP codes no other location lists.</span></span></label></div>}
             <Field label="Name on customer emails"><input className={INPUT} value={form.emailName} placeholder="Store name" onChange={(event) => setForm({ ...form, emailName: event.target.value })} /></Field>
             <Field label="Reply-to email"><Checked name="replyTo"><input inputMode="email" className={INPUT} value={form.replyTo} placeholder="store@example.com" onChange={(event) => setForm({ ...form, replyTo: event.target.value })} /></Checked></Field>
+            <div className="sm:col-span-2"><Field label="Review link"><Checked name="reviewUrl"><input inputMode="url" className={INPUT} value={form.reviewUrl} placeholder="https://g.page/r/…/review" onChange={(event) => setForm({ ...form, reviewUrl: event.target.value })} /></Checked></Field></div>
             <div className="sm:col-span-2"><Field label="Notes"><textarea rows={3} className={INPUT} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></Field></div>
           </div>
           <div className="mt-5 flex justify-end"><SubmitButton className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">{(pending) => <><Save size={15} /> {pending ? 'Saving…' : 'Save details'}</>}</SubmitButton></div>

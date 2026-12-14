@@ -80,3 +80,12 @@ psql_agreement() { "$qa_pg/psql" -X -h "$qa_cluster/socket" -p 55451 -d agreemen
 if ! psql_agreement -f "$qa_cluster/schema.sql" > "$qa_cluster/agreement-bootstrap.log" 2>&1; then cat "$qa_cluster/agreement-bootstrap.log"; exit 1; fi
 if ! psql_agreement -f tests/sql/rental-agreement.sql > "$qa_cluster/agreement.log" 2>&1; then cat "$qa_cluster/agreement.log"; exit 1; fi
 echo "PASS rental-agreement (no rental is handed over before the customer accepts)"
+
+# "Please leave us a review." in the delivered / picked-up email (165): its own database.
+"$qa_pg/createdb" -h "$qa_cluster/socket" -p 55451 review_tests
+psql_review() { "$qa_pg/psql" -X -h "$qa_cluster/socket" -p 55451 -d review_tests -v ON_ERROR_STOP=1 "$@"; }
+if ! psql_review -f "$qa_cluster/schema.sql" > "$qa_cluster/review-bootstrap.log" 2>&1; then cat "$qa_cluster/review-bootstrap.log"; exit 1; fi
+# The runner has no ledger: apply 165 a second time to prove it is safe to re-run.
+if ! psql_review -f supabase/migrations/165_review_link.sql > "$qa_cluster/review-rerun.log" 2>&1; then cat "$qa_cluster/review-rerun.log"; exit 1; fi
+if ! psql_review -f tests/sql/review-link.sql > "$qa_cluster/review.log" 2>&1; then cat "$qa_cluster/review.log"; exit 1; fi
+echo "PASS review-link (delivered and picked-up emails carry the pharmacy's review link)"
