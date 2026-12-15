@@ -5,7 +5,7 @@ import {
   driverProblems, missedStopProblems, newOrderProblems, newStopProblems, scheduleProblems, unitCodeProblems, windowProblems,
 } from '../../src/lib/formChecks/operationsChecks.ts'
 import {
-  businessContactProblems, checkoutProblems, driverSettingsProblems, locationProblems, locationUserProblems, loginProfileProblems,
+  businessContactProblems, checkoutProblems, driverSettingsProblems, locationProblems, parseRadius, locationUserProblems, loginProfileProblems,
   newLoginProblems, passwordProblems, rentalProblems, returnAddressProblems, signInProblems, staffProfileProblems, worksAtProblems,
 } from '../../src/lib/formChecks/peopleChecks.ts'
 import type { FieldProblem } from '../../src/lib/fieldRules.ts'
@@ -139,7 +139,19 @@ test('pharmacy details, new location users and business contact', () => {
   const bad = locationProblems({ ...ok, name: '', zip: '123', state: 'New York', line1: '1 Main St, Woodbury NY 11797', deliveryZips: '117', replyTo: 'x@' })
   assert.deepEqual(fields(bad), ['name', 'line1', 'state', 'zip', 'deliveryZips', 'replyTo'])
   assert.equal(messageFor(bad, 'zip'), 'Enter a 5-digit ZIP code.')
-  assert.equal(messageFor(locationProblems({ ...ok, deliveryZips: '' }), 'deliveryZips'), 'Enter the ZIP codes this store delivers to.')
+  // Delivery radius (169): an empty ZIP list is fine, the miles (or no limit) cover the area.
+  assert.deepEqual(locationProblems({ ...ok, deliveryZips: '' }), [])
+  assert.deepEqual(locationProblems({ ...ok, deliveryRadius: '15' }), [])
+  assert.deepEqual(locationProblems({ ...ok, deliveryRadius: ' 7.5 ' }), [])
+  assert.deepEqual(locationProblems({ ...ok, deliveryRadius: '' }), [])
+  for (const deliveryRadius of ['0', '-3', 'ten', '201', '15 miles']) {
+    assert.equal(messageFor(locationProblems({ ...ok, deliveryRadius }), 'deliveryRadius'), 'Enter the miles as a number from 1 to 200, or leave it empty for no limit.', deliveryRadius)
+  }
+  // A pickup-only location hides the miles, so a leftover value can't block its save.
+  assert.deepEqual(locationProblems({ ...ok, fulfillmentMode: 'pickup_only', deliveryRadius: 'ten' }), [])
+  assert.equal(parseRadius(' 15 '), 15)
+  assert.equal(parseRadius(''), null)
+  assert.equal(parseRadius('abc'), undefined)
   // Review link (165): optional; when given, a full https:// link with no spaces.
   assert.deepEqual(locationProblems({ ...ok, reviewUrl: '' }), [])
   assert.deepEqual(locationProblems({ ...ok, reviewUrl: ' https://g.page/r/CottageSurgical/review ' }), [])

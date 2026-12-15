@@ -12,8 +12,8 @@ import { authEmailToUsername } from '../lib/staffLogin'
 import { roleLabel } from '../lib/roles'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
-import { Checked, SaveForm, SubmitButton } from '../components/SaveForm'
-import { locationProblems, locationUserProblems } from '../lib/formChecks/peopleChecks'
+import { Checked, FieldError, SaveForm, SubmitButton } from '../components/SaveForm'
+import { locationProblems, locationUserProblems, parseRadius } from '../lib/formChecks/peopleChecks'
 import { FieldRefusal, ensureChanged } from '../lib/saveErrors'
 import StockStatusBadges from '../components/StockStatusBadges'
 import BusinessContact from '../components/BusinessContact'
@@ -42,6 +42,7 @@ type Location = {
   partner_type: 'owned' | 'partner'
   is_active: boolean
   delivery_zips: string[]
+  delivery_radius_miles: number | null
   delivers_anywhere: boolean
   email_display_name: string | null
   reply_to_email: string | null
@@ -78,7 +79,7 @@ export default function LocationDetail({ locationId }: { locationId: string }) {
     name: '', line1: '', line2: '', city: '', state: 'NY', zip: '', phone: '', notes: '',
     fulfillmentMode: 'pickup_and_delivery' as Location['fulfillment_mode'],
     partnerType: 'owned' as Location['partner_type'], active: true,
-    deliveryZips: '', deliversAnywhere: false, emailName: '', replyTo: '', reviewUrl: '',
+    deliveryZips: '', deliveryRadius: '', deliversAnywhere: false, emailName: '', replyTo: '', reviewUrl: '',
   })
   const [userDrafts, setUserDrafts] = useState<UserDraft[]>([])
 
@@ -87,7 +88,7 @@ export default function LocationDetail({ locationId }: { locationId: string }) {
     queryFn: async () => {
       const { data, error } = await supabase.from('pickup_locations').select(
         'id,name,address_line1,address_line2,address_city,address_state,address_zip,phone,instructions,' +
-        'fulfillment_mode,partner_type,is_active,delivery_zips,delivers_anywhere,email_display_name,reply_to_email,review_url,on_website,business:businesses(id,name),' +
+        'fulfillment_mode,partner_type,is_active,delivery_zips,delivery_radius_miles,delivers_anywhere,email_display_name,reply_to_email,review_url,on_website,business:businesses(id,name),' +
         'users:profiles!profiles_location_id_fkey(id,email,full_name,phone,role,is_active)',
       ).eq('id', locationId).maybeSingle()
       if (error) throw error
@@ -116,6 +117,7 @@ export default function LocationDetail({ locationId }: { locationId: string }) {
       fulfillmentMode: value.fulfillment_mode, partnerType: value.partner_type,
       active: value.is_active,
       deliveryZips: (value.delivery_zips ?? []).join(', '), deliversAnywhere: value.delivers_anywhere ?? false,
+      deliveryRadius: value.delivery_radius_miles == null ? '' : String(Number(value.delivery_radius_miles)),
       emailName: value.email_display_name ?? '', replyTo: value.reply_to_email ?? '',
       reviewUrl: value.review_url ?? '',
     })
@@ -134,6 +136,8 @@ export default function LocationDetail({ locationId }: { locationId: string }) {
         is_active: form.active,
         delivery_zips: form.fulfillmentMode === 'pickup_and_delivery' ? zips : [],
         delivers_anywhere: form.fulfillmentMode === 'pickup_and_delivery' && form.deliversAnywhere,
+        // The form's checks passed, so the miles parse (169). Empty: no distance limit.
+        delivery_radius_miles: form.fulfillmentMode === 'pickup_and_delivery' ? parseRadius(form.deliveryRadius) ?? null : null,
         email_display_name: form.emailName.trim() || null, reply_to_email: form.replyTo.trim() || null,
         review_url: form.reviewUrl.trim() || null,
       }).eq('id', locationId).select('id')
@@ -208,7 +212,7 @@ export default function LocationDetail({ locationId }: { locationId: string }) {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]">
         <SaveForm aria-label="Location details" onSave={() => save.mutateAsync()}
-          validate={() => locationProblems({ name: form.name, line1: form.line1, city: form.city, state: form.state, zip: form.zip, phone: form.phone, deliveryZips: form.deliveryZips, fulfillmentMode: form.fulfillmentMode, deliversAnywhere: form.deliversAnywhere, replyTo: form.replyTo, reviewUrl: form.reviewUrl })} savedMessage="Location details saved." errorClassName="mt-3" className="rounded-2xl border border-slate-200 bg-white p-5">
+          validate={() => locationProblems({ name: form.name, line1: form.line1, city: form.city, state: form.state, zip: form.zip, phone: form.phone, deliveryZips: form.deliveryZips, deliveryRadius: form.deliveryRadius, fulfillmentMode: form.fulfillmentMode, deliversAnywhere: form.deliversAnywhere, replyTo: form.replyTo, reviewUrl: form.reviewUrl })} savedMessage="Location details saved." errorClassName="mt-3" className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-5 flex items-center gap-2"><MapPin size={18} className="text-blue-600" /><h2 className="text-lg font-semibold">Location details</h2></div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Field label="Shop name"><Checked name="name"><input className={INPUT} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Checked></Field></div>
@@ -222,7 +226,7 @@ export default function LocationDetail({ locationId }: { locationId: string }) {
               ? <Field label="Store relationship"><select className={INPUT} value={form.partnerType} onChange={(event) => setForm({ ...form, partnerType: event.target.value as Location['partner_type'] })}><option value="owned">Owned store</option><option value="partner">Partner pickup store</option></select></Field>
               : <Field label="Store relationship"><div className="py-2 text-sm text-slate-600">{form.partnerType === 'partner' ? 'Partner pickup store' : 'Owned store'} · set by an admin</div></Field>}
             <Field label="Location status"><select className={INPUT} value={form.active ? 'active' : 'inactive'} onChange={(event) => setForm({ ...form, active: event.target.value === 'active' })}><option value="active">Active</option><option value="inactive">Inactive</option></select></Field>
-            {form.fulfillmentMode === 'pickup_and_delivery' && <div className="sm:col-span-2"><Field label="Delivery ZIP codes"><Checked name="deliveryZips"><input className={INPUT} value={form.deliveryZips} placeholder="e.g. 11954, 11930" onChange={(event) => setForm({ ...form, deliveryZips: event.target.value })} /></Checked></Field><p className="mt-1 text-xs text-slate-500">Website deliveries for these ZIP codes go to this store only.</p><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={form.deliversAnywhere} onChange={(event) => setForm({ ...form, deliversAnywhere: event.target.checked })} /> <span>Default delivery location<span className="block text-xs text-slate-500">Takes delivery orders from ZIP codes no other location lists.</span></span></label></div>}
+            {form.fulfillmentMode === 'pickup_and_delivery' && <div className="sm:col-span-2"><Field label="Delivers within"><div className="flex items-center gap-2"><div className="w-24 shrink-0"><Checked name="deliveryRadius" message={false}><input inputMode="decimal" className={INPUT} value={form.deliveryRadius} onChange={(event) => setForm({ ...form, deliveryRadius: event.target.value })} /></Checked></div><span className="text-sm text-slate-600">miles of this location</span></div><FieldError name="deliveryRadius" /></Field><p className="mt-1 mb-3 text-xs text-slate-500">Measured from this location’s ZIP code. Leave empty for no distance limit.</p><Field label="Delivery ZIP codes"><Checked name="deliveryZips"><input className={INPUT} value={form.deliveryZips} placeholder="e.g. 11954, 11930" onChange={(event) => setForm({ ...form, deliveryZips: event.target.value })} /></Checked></Field><p className="mt-1 text-xs text-slate-500">Also delivers to these ZIP codes, even beyond the distance above.</p><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={form.deliversAnywhere} onChange={(event) => setForm({ ...form, deliversAnywhere: event.target.checked })} /> <span>Default delivery location<span className="block text-xs text-slate-500">Takes delivery orders from ZIP codes no location covers.</span></span></label></div>}
             <Field label="Name on customer emails"><input className={INPUT} value={form.emailName} placeholder="Store name" onChange={(event) => setForm({ ...form, emailName: event.target.value })} /></Field>
             <Field label="Reply-to email"><Checked name="replyTo"><input inputMode="email" className={INPUT} value={form.replyTo} placeholder="store@example.com" onChange={(event) => setForm({ ...form, replyTo: event.target.value })} /></Checked></Field>
             <div className="sm:col-span-2"><Field label="Review link"><Checked name="reviewUrl"><input inputMode="url" className={INPUT} value={form.reviewUrl} placeholder="https://g.page/r/…/review" onChange={(event) => setForm({ ...form, reviewUrl: event.target.value })} /></Checked></Field></div>

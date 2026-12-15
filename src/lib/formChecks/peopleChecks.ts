@@ -53,6 +53,19 @@ export type LocationValues = {
   name: string; line1: string; city: string; state: string; zip: string; phone: string
   deliveryZips: string; fulfillmentMode: string; deliversAnywhere: boolean; replyTo: string
   reviewUrl?: string
+  /** Delivers within this many miles (169); empty is no limit. */
+  deliveryRadius?: string
+}
+
+/** Delivery radius in miles (169): a number from 1 to 200, null when empty (no limit), undefined when not a number. */
+export const RADIUS_MIN = 1
+export const RADIUS_MAX = 200
+export function parseRadius(value: string | undefined): number | null | undefined {
+  const text = (value ?? '').trim()
+  if (!text) return null
+  if (!/^\d+(\.\d+)?$/.test(text)) return undefined
+  const miles = Number(text)
+  return miles >= RADIUS_MIN && miles <= RADIUS_MAX ? miles : undefined
 }
 
 /** The pharmacy's review link (165), held to the same rule as the database check. */
@@ -79,8 +92,8 @@ export function locationProblems(l: LocationValues): FieldProblem[] {
     rules.zip(l.zip, 'zip', 'Enter the ZIP code.'),
     rules.phone(l.phone, 'phone'),
     zips === null && { field: 'deliveryZips', message: 'Delivery ZIP codes must be five digits, separated by commas.' },
-    l.fulfillmentMode === 'pickup_and_delivery' && zips !== null && zips.length === 0 && !l.deliversAnywhere
-      && { field: 'deliveryZips', message: 'Enter the ZIP codes this store delivers to.' },
+    l.fulfillmentMode === 'pickup_and_delivery' && parseRadius(l.deliveryRadius) === undefined
+      && { field: 'deliveryRadius', message: 'Enter the miles as a number from 1 to 200, or leave it empty for no limit.' },
     rules.email(l.replyTo, 'replyTo'),
     reviewUrlProblem(l.reviewUrl),
   )

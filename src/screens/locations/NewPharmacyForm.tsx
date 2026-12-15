@@ -7,7 +7,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLocationScope } from '../../contexts/LocationContext'
 import { Checked, SaveForm, SubmitButton } from '../../components/SaveForm'
-import { locationProblems } from '../../lib/formChecks/peopleChecks'
+import { locationProblems, parseRadius } from '../../lib/formChecks/peopleChecks'
 
 const INPUT = 'w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
 
@@ -26,7 +26,7 @@ export default function NewPharmacyForm({ onDone }: NewPharmacyFormProps) {
   const { viewingBusinessId } = useLocationScope()
   // Inside an owner's workspace, admin adds to that owner, like the owner would.
   const isAdmin = profile?.role === 'admin' && !viewingBusinessId
-  const [form, setForm] = useState<{ name: string; line1: string; line2: string; city: string; state: string; zip: string; phone: string; notes: string; fulfillmentMode: 'pickup_and_delivery' | 'pickup_only'; deliveryZips: string; deliversAnywhere: boolean; businessId: string }>({ name: '', line1: '', line2: '', city: '', state: 'NY', zip: '', phone: '', notes: '', fulfillmentMode: 'pickup_and_delivery', deliveryZips: '', deliversAnywhere: false, businessId: '' })
+  const [form, setForm] = useState<{ name: string; line1: string; line2: string; city: string; state: string; zip: string; phone: string; notes: string; fulfillmentMode: 'pickup_and_delivery' | 'pickup_only'; deliveryZips: string; deliveryRadius: string; deliversAnywhere: boolean; businessId: string }>({ name: '', line1: '', line2: '', city: '', state: 'NY', zip: '', phone: '', notes: '', fulfillmentMode: 'pickup_and_delivery', deliveryZips: '', deliveryRadius: '15', deliversAnywhere: false, businessId: '' })
   const businesses = useQuery({
     queryKey: ['businesses_active'],
     enabled: isAdmin,
@@ -50,6 +50,7 @@ export default function NewPharmacyForm({ onDone }: NewPharmacyFormProps) {
         fulfillment_mode: form.fulfillmentMode,
         delivery_zips: form.fulfillmentMode === 'pickup_and_delivery' ? zips : [],
         delivers_anywhere: form.fulfillmentMode === 'pickup_and_delivery' && form.deliversAnywhere,
+        delivery_radius_miles: form.fulfillmentMode === 'pickup_and_delivery' ? parseRadius(form.deliveryRadius) ?? null : null,
       }).select('id').single()
       if (error) throw new Error('Couldn’t add the location. Please try again.')
       if (!data?.id) throw new Error('Couldn’t add the location. Please try again.')
@@ -62,7 +63,7 @@ export default function NewPharmacyForm({ onDone }: NewPharmacyFormProps) {
   })
 
   return (
-    <SaveForm aria-label="New location" onSave={() => save.mutateAsync()} validate={() => locationProblems({ name: form.name, line1: form.line1, city: form.city, state: form.state, zip: form.zip, phone: form.phone, fulfillmentMode: form.fulfillmentMode, deliveryZips: form.deliveryZips, deliversAnywhere: form.deliversAnywhere, replyTo: '' })} savedMessage="Location added." errorClassName="mt-3" className="mb-6 rounded-2xl border border-slate-200 bg-white p-5">
+    <SaveForm aria-label="New location" onSave={() => save.mutateAsync()} validate={() => locationProblems({ name: form.name, line1: form.line1, city: form.city, state: form.state, zip: form.zip, phone: form.phone, fulfillmentMode: form.fulfillmentMode, deliveryZips: form.deliveryZips, deliveryRadius: form.deliveryRadius, deliversAnywhere: form.deliversAnywhere, replyTo: '' })} savedMessage="Location added." errorClassName="mt-3" className="mb-6 rounded-2xl border border-slate-200 bg-white p-5">
       <div className="mb-4 flex items-center gap-2"><Building2 size={18} className="text-blue-600" /><h2 className="text-lg font-semibold">New location</h2></div>
       <div className="grid gap-4 sm:grid-cols-2">
         {isAdmin && <label className="block text-sm sm:col-span-2"><span className="mb-1 block text-slate-600">Business</span>
@@ -85,8 +86,9 @@ export default function NewPharmacyForm({ onDone }: NewPharmacyFormProps) {
             <option value="pickup_only">Pickup only</option>
           </select></label>
         {form.fulfillmentMode === 'pickup_and_delivery' && <>
+          <label className="block text-sm"><span className="mb-1 block text-slate-600">Delivers within (miles)</span><Checked name="deliveryRadius"><input inputMode="decimal" className={INPUT} value={form.deliveryRadius} placeholder="No limit" onChange={(e) => set('deliveryRadius', e.target.value)} /></Checked></label>
           <label className="block text-sm"><span className="mb-1 block text-slate-600">Delivery ZIPs (comma separated)</span><Checked name="deliveryZips"><input className={INPUT} value={form.deliveryZips} onChange={(e) => set('deliveryZips', e.target.value)} /></Checked></label>
-          <label className="flex items-center gap-2 text-sm pt-6"><input type="checkbox" checked={form.deliversAnywhere} onChange={(e) => set('deliversAnywhere', e.target.checked)} /> <span>Default delivery location<span className="block text-xs text-slate-500">Takes delivery orders from ZIP codes no other location lists.</span></span></label>
+          <label className="flex items-center gap-2 text-sm pt-6"><input type="checkbox" checked={form.deliversAnywhere} onChange={(e) => set('deliversAnywhere', e.target.checked)} /> <span>Default delivery location<span className="block text-xs text-slate-500">Takes delivery orders from ZIP codes no location covers.</span></span></label>
         </>}
         <label className="block text-sm sm:col-span-2"><span className="mb-1 block text-slate-600">Pickup instructions</span><textarea className={INPUT} rows={2} value={form.notes} onChange={(e) => set('notes', e.target.value)} /></label>
       </div>
