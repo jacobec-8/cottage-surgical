@@ -90,7 +90,7 @@ type LinesProps = { o: OrderDetail; pendingConfirm?: boolean; released?: boolean
 /**
  * `pendingConfirm`: request not yet confirmed — units are reserved on Confirm, so no line is "unallocated" yet.
  * `released`: order was cancelled — its units went back to stock rather than being returned.
- * `canAllocate`: staff may give unallocated lines a unit (fulfillment is blocked until they do) and scan another unit onto a line.
+ * `canAllocate`: staff may give unallocated lines their stock (fulfillment is blocked until they do) and scan or choose the unit on a line.
  */
 export function LinesSection({ o, pendingConfirm = false, released = false, canAllocate = false }: LinesProps) {
   const lines: OrderLine[] = o.rental_line_items
@@ -126,13 +126,15 @@ export function LinesSection({ o, pendingConfirm = false, released = false, canA
                   </td>
                   <td className="px-3 py-2 font-mono text-xs text-slate-600">
                     {canAllocate && li.id && canScanUnit(li)
-                      ? <UnitCell lineId={li.id} itemName={li.equipment?.name ?? 'this item'} label={tag} onMessage={setAllocMsg} />
+                      ? <UnitCell lineId={li.id} itemName={li.equipment?.name ?? 'this item'} label={tag} onMessage={setAllocMsg}
+                          locationId={o.location_id} itemId={li.equipment_item_id} placeName={o.pickup_location?.name ?? null} />
                       : tag ?? <span className="text-slate-300">—</span>}
                   </td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">{fmtMoney(price)}{isRental && price != null ? '/mo' : ''}</td>
                   <td className="px-3 py-2">
                     <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${LINE_STATUS_CLS[st]}`}>{st}</span>
-                    {canAllocate && st === 'unallocated' && li.id && (
+                    {/* A unit-tracked line takes its unit from the pencil (scan or list); Allocate is for bulk stock (166). */}
+                    {canAllocate && st === 'unallocated' && li.id && !li.equipment?.is_serialized && (
                       <button
                         type="button"
                         onClick={() => allocate.mutate(li.id!)}

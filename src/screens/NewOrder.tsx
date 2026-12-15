@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
 import { Search, Plus, Minus, Trash2, CheckCircle, CreditCard, Store } from 'lucide-react'
 import ItemThumb from '../components/ItemThumb'
+import UnitBoxes from '../components/UnitBoxes'
 import { Checked, SaveForm, SubmitButton } from '../components/SaveForm'
 import { unconfirmedReply } from '../lib/saveErrors'
 import { newOrderProblems } from '../lib/formChecks/operationsChecks'
@@ -18,6 +19,7 @@ import { DRIVER_BUSY_MSG, dispatchErrorMessage, windowProblem } from '../lib/dis
 import { customerMatches, fetchAllPages, MIN_SEARCH_LENGTH, type OrderCustomer } from './neworder/customerMatches'
 import { canAddMore, nextQty, outOfStockMessage, stockLabel, storeStock, type Shortage } from './neworder/stock'
 import { NEW_ORDER_DRIVER_NOTE, NEW_ORDER_DRIVER_NOTE_NO_EMAIL } from '../lib/rentalAgreement'
+import { isUnitRefusal, keepChosen, withoutUnit, missingUnitProblems, piecesFor, unitIdsFor, unitRefusalMessage, withChoice, type ChosenUnit, type UnitChoices } from '../lib/unitPicks'
 
 type Item = {
   id: string
@@ -27,6 +29,8 @@ type Item = {
   is_rentable: boolean
   is_purchasable: boolean
   delivery_enabled: boolean
+  /** Tracked by unit: each one going out needs its unit set (166). */
+  is_serialized: boolean
   location_inventory: { location_id: string; quantity_on_hand: number; pickup_enabled: boolean; pickup_rental_price: number | null; delivery_rental_price: number | null; sale_price: number | null }[]
 }
 type Method = 'delivery' | 'pickup'
@@ -42,7 +46,7 @@ const itemRate = (it: Item, mode: 'rental' | 'purchase', method: Method): number
 const offered = (it: Item, method: Method): boolean =>
   method === 'pickup' ? Boolean(it.location_inventory[0]?.pickup_enabled) : it.delivery_enabled
 
-type CartLine = { item_id: string; name: string; image_url: string | null; qty: number; rate: number | null }
+type CartLine = { item_id: string; name: string; image_url: string | null; qty: number; rate: number | null; serialized: boolean }
 
 const orderErrorMessage = (reason?: string) => {
   switch (reason) {
@@ -80,6 +84,8 @@ export default function NewOrder() {
   // cart + delivery
   const [cart, setCart] = useState<CartLine[]>([])
   const [itemSearch, setItemSearch] = useState('')
+  // The unit staff set for each piece of a unit-tracked item (166): no unit, no order.
+  const [chosen, setChosen] = useState<UnitChoices>({})
   const [deliv, setDeliv] = useState({ date: '', time: '', end: '', driver: '', notes: '', deposit: '' })
 
   // What staff took on the card machine (or in cash); blank means "the total".
@@ -124,7 +130,7 @@ export default function NewOrder() {
     refetchInterval: 20_000,
     queryFn: async () => {
       const { data, error } = await supabase.from('equipment_items')
-        .select('id,name,image_url,category,is_rentable,is_purchasable,delivery_enabled,location_inventory:equipment_location_inventory!inner(location_id,quantity_on_hand,pickup_enabled,pickup_rental_price,delivery_rental_price,sale_price)')
+        .select('id,name,image_url,category,is_rentable,is_purchasable,delivery_enabled,is_serialized,location_inventory:equipment_location_inventory!inner(location_id,quantity_on_hand,pickup_enabled,pickup_rental_price,delivery_rental_price,sale_price)')
         .eq('is_active', true).eq('location_inventory.location_id', selectedLocationId!).order('name')
       if (error) throw error
       return data as unknown as Item[]
@@ -160,6 +166,13 @@ export default function NewOrder() {
     [items.data, itemSearch, mode, method],
   )
   const total = cart.reduce((s, l) => s + (l.rate ?? 0) * l.qty, 0)
+  const pieces = useMemo(
+    () => piecesFor(cart.map((l) => ({ key: l.item_id, itemId: l.item_id, itemName: l.name, quantity: l.qty, serialized: l.serialized }))),
+    [cart],
+  )
+  // A removed item or a lower quantity drops the units its pieces had.
+  useEffect(() => { setChosen((current) => keepChosen(current, pieces)) }, [pieces])
+  const chooseUnit = useCallback((key: string, unit: ChosenUnit | null) => setChosen((current) => withChoice(current, key, unit)), [])
   // A delivery is paid before it's saved (130): the first month or the purchase, unless staff typed what they took.
   const paidAmount = paidInput ?? (total > 0 ? total.toFixed(2) : '')
   // Only what this pharmacy has can be ordered: out-of-stock items can't be
@@ -180,7 +193,7 @@ export default function NewOrder() {
       const ex = c.find((l) => l.item_id === it.id)
       if (!canAddMore(available, ex?.qty ?? 0)) return c
       if (ex) return c.map((l) => (l.item_id === it.id ? { ...l, qty: l.qty + 1 } : l))
-      return [...c, { item_id: it.id, name: it.name, image_url: it.image_url, qty: 1, rate: rateFor(it) }]
+      return [...c, { item_id: it.id, name: it.name, image_url: it.image_url, qty: 1, rate: rateFor(it), serialized: it.is_serialized }]
     })
   }
   // Clamp to 1..store stock (and the server's 20) so the cart and the order agree.
@@ -211,7 +224,7 @@ export default function NewOrder() {
       p_request_key: saveKey,
       p_customer_id: customerId,
       p_order_type: mode,
-      p_items: cart.map((l) => ({ item_id: l.item_id, quantity: l.qty })),
+      p_items: cart.map((l) => ({ item_id: l.item_id, quantity: l.qty, ...(l.serialized ? { unit_ids: unitIdsFor(l.item_id, pieces, chosen) } : {}) })),
       p_delivery: { location_id: selectedLocationId, method, scheduled_date: deliv.date || null, window_start: deliv.time || null, window_end: deliv.time ? deliv.end || null : null, driver_id: method === 'delivery' && !driverWaits ? deliv.driver || null : null, notes: deliv.notes || null,
         payment_amount: method === 'delivery' ? Number(paidAmount) : null },
       p_deposit: mode === 'rental' && deliv.deposit ? Math.max(0, Number(deliv.deposit)) : null,
@@ -223,13 +236,19 @@ export default function NewOrder() {
       const refreshed = await items.refetch()
       throw new Error(outOfStockMessage((data.shortages ?? []) as Shortage[], selectedLocation?.name ?? 'this store', !refreshed.error))
     }
+    if (isUnitRefusal(data)) {
+      // A unit was taken or moved since it was set: the lists read fresh, nothing was created.
+      qc.invalidateQueries({ queryKey: ['unit_choices'] })
+      setChosen((current) => withoutUnit(current, data.unit_id))
+      throw new Error(unitRefusalMessage(data))
+    }
     const uncertain = unconfirmedReply(data?.reason)
     if (uncertain) throw uncertain
     if (!data?.ok) throw new Error(orderErrorMessage(data?.reason))
     setResult({ order_no: data.order_no, unallocated: data.unallocated, method, paid: data.paid ?? null })
     toPageTop()
     setPaidInput(null)
-    setCart([]); setCust(null); setNc({ full_name: '', phone: '', email: '', dob: '', line1: '', city: '', state: 'NY', zip: '' })
+    setCart([]); setChosen({}); setCust(null); setNc({ full_name: '', phone: '', email: '', dob: '', line1: '', city: '', state: 'NY', zip: '' })
     setDeliv({ date: '', time: '', end: '', driver: '', notes: '', deposit: '' })
     // create_staff_order may create a customer, reserve stock, and queue a
     // delivery — refresh every board so the actor's screens match the toast.
@@ -261,12 +280,12 @@ export default function NewOrder() {
   }
 
   return (
-    <SaveForm aria-label="New order" onSave={create} validate={() => newOrderProblems({
+    <SaveForm aria-label="New order" onSave={create} validate={() => [...newOrderProblems({
       storeChosen: Boolean(selectedLocationId), itemCount: cart.length, overStock: overStock.length > 0, start: deliv.time, end: deliv.end,
       customerMode: custMode, customerChosen: Boolean(cust?.id), newName: nc.full_name, newEmail: nc.email, newPhone: nc.phone, newZip: nc.zip,
       rental: mode === 'rental', deposit: deliv.deposit,
       delivery: method === 'delivery', paymentAmount: paidAmount, canTakePayment,
-    })} savedMessage={null} submitOnEnter={false} className="max-w-3xl space-y-4">
+    }), ...missingUnitProblems(pieces, chosen)]} savedMessage={null} submitOnEnter={false} className="max-w-3xl space-y-4">
       <div>
         <h2 className="sr-only">New Order</h2>
         <p className="text-slate-500 text-sm">Build a rental or purchase from {selectedLocation?.name ?? 'a selected store'}, reserve its equipment, take the payment for a delivery, and schedule a delivery or a counter pickup.</p>
@@ -396,7 +415,8 @@ export default function NewOrder() {
               const available = availableFor(l.item_id)
               const over = l.qty > available
               return (
-              <div key={l.item_id} className="flex items-center gap-3 bg-slate-50 rounded-lg px-3 py-2">
+              <div key={l.item_id} className="bg-slate-50 rounded-lg px-3 py-2">
+              <div className="flex items-center gap-3">
                 <ItemThumb src={l.image_url} />
                 <div className="flex-1 text-sm font-medium">
                   {l.name}
@@ -410,6 +430,11 @@ export default function NewOrder() {
                 </div>
                 <div className="w-24 text-right text-sm font-medium">${((l.rate ?? 0) * l.qty).toFixed(0)}{mode === 'rental' ? '/mo' : ''}</div>
                 <button type="button" onClick={() => removeItem(l.item_id)} aria-label={`Remove ${l.name}`} className="text-slate-400 hover:text-red-600"><Trash2 size={15} /></button>
+              </div>
+              {selectedLocationId && (
+                <UnitBoxes className="mt-2 pl-11" pieces={pieces.filter((p) => p.itemId === l.item_id)} allPieces={pieces} chosen={chosen}
+                  onChoose={chooseUnit} locationId={selectedLocationId} orderId={null} placeName={selectedLocation?.name} />
+              )}
               </div>
               )
             })}

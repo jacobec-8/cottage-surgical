@@ -8,6 +8,7 @@ const REASONS: Record<string, string> = {
   bad_state: 'Units can’t be allocated on a closed, cancelled or unconfirmed order.',
   forbidden: 'This order belongs to another store.',
   not_found: 'Line not found. It may have been removed.',
+  choose_unit: 'Scan or choose this item’s unit with the pencil next to it.',
 }
 
 type Result = { ok: boolean; unit_id?: string; unallocated?: number; reason?: string }

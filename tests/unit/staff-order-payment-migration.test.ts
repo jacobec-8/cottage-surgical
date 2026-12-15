@@ -6,8 +6,8 @@ import { functionBody, latestFunctions, openTo } from './schemaText.ts'
 // (baseline plus every later migration, latest definition wins), so a later
 // rebuild of create_staff_order from an old copy fails here.
 
-test('create_staff_order lives in 139 (section switches, rebuilt from 136) and keeps its search_path and grants', () => {
-  assert.equal(latestFunctions().get('create_staff_order')?.file, '139_section_switches.sql')
+test('create_staff_order lives in 166 (units set by hand, rebuilt from 139) and keeps its search_path and grants', () => {
+  assert.equal(latestFunctions().get('create_staff_order')?.file, '166_unit_set_by_hand.sql')
   assert.match(functionBody('create_staff_order'), /SET search_path TO 'public'\s/)
   assert.deepEqual(openTo('create_staff_order', ['PUBLIC', 'anon', 'authenticated']), ['authenticated'])
 })

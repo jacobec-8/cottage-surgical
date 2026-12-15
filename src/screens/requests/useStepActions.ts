@@ -52,16 +52,16 @@ async function scheduleStop(stopId: string, pick: StopPick): Promise<void> {
 }
 
 /**
- * Approve a paid delivery request and schedule it. Refusals before approval
+ * Approve a paid delivery request on the units staff set (166) and schedule it. Refusals before approval
  * reject (the form says "Not saved"). If approval worked but the stop couldn't
  * take the driver, the order is approved and the step box offers the stop.
  */
 export function useApproveAndSchedule(orderId: string, onMessage: Notify) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (pick: StopPick): Promise<string | null> => {
+    mutationFn: async (pick: StopPick & { units: readonly string[] }): Promise<string | null> => {
       await ensureDriverFree(pick)
-      await confirmRequest(orderId)
+      await confirmRequest(orderId, pick.units)
       try {
         await scheduleStop(await deliveryStopId(orderId), pick)
         return null

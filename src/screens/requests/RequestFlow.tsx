@@ -17,6 +17,8 @@ import { lifecycleError } from '../delivery/cardParts'
 import { confirmRequest } from './confirmRequest'
 import { pickupStepId, stepActions, type StepAction } from './stepAction'
 import ApproveStep from './ApproveStep'
+import RequestUnits, { useRequestUnits } from './RequestUnits'
+import { SaveForm, SubmitButton } from '../../components/SaveForm'
 import PickupStep from './PickupStep'
 import StopStep from './StopStep'
 import { agreementErrorMessage, agreementOf, agreementPending, handoverLockMessage } from '../../lib/rentalAgreement'
@@ -89,25 +91,28 @@ function PayStep({ o, method, payment }: { o: OrderDetail; method: FlowMethod; p
   )
 }
 
-function useGetReady({ o, onMessage }: StepProps) {
+function useGetReady({ o }: { o: OrderDetail }) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => confirmRequest(o.id),
+    mutationFn: (units: readonly string[]) => confirmRequest(o.id, units),
     onSuccess: () => invalidateOrderWorkflow(qc),
-    onError: (error) => onMessage((error as Error).message, 'error'),
   })
 }
 
-function ReadyStep(props: StepProps) {
-  const ready = useGetReady(props)
-  const place = props.o.pickup_location?.name ?? 'the store'
+/** An in-store request: set the units going out (166), then it's ready. A refusal shows as "Not saved" here. */
+function ReadyStep({ o }: StepProps) {
+  const ready = useGetReady({ o })
+  const units = useRequestUnits(o)
+  const place = o.pickup_location?.name ?? 'the store'
   return (
-    <div className="space-y-3 text-sm text-slate-700">
+    <SaveForm aria-label="Ready for pickup" onSave={() => units.accept(() => ready.mutateAsync(units.unitIds()))} validate={units.problems}
+      savedMessage={null} errorClassName="w-full" className="space-y-3 text-sm text-slate-700">
       <p>Set the equipment aside at {place} and get it ready. The customer pays and finishes the rental paperwork when they come in.</p>
-      <button type="button" className={BUTTON} disabled={ready.isPending} onClick={() => ready.mutate()}>
-        {ready.isPending ? 'Setting aside…' : 'It’s ready for pickup'}
-      </button>
-    </div>
+      <RequestUnits o={o} units={units} />
+      <div>
+        <SubmitButton className={BUTTON}>{(pending) => (pending ? 'Setting aside…' : 'It’s ready for pickup')}</SubmitButton>
+      </div>
+    </SaveForm>
   )
 }
 
