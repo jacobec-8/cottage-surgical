@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchUnitChoices, unitChoicesKey, type UnitChoice } from '../lib/orderUnits'
+import { useLocationScope } from '../contexts/LocationContext'
 import { choiceDetail, choiceNote } from '../lib/unitPicks'
 
 type Props = {
@@ -23,6 +24,9 @@ type Props = {
 /** "Choose from list": this product's free units at this pharmacy, held first, then oldest. */
 export default function UnitChoiceList({ locationId, itemId, itemName, orderId, placeName, exclude, disabledReason, onPick, onClose }: Props) {
   const box = useRef<HTMLDivElement>(null)
+  // A delivery order carries no pharmacy name, so it comes from the login's own list.
+  const { locations } = useLocationScope()
+  const place = placeName || locations.find((l) => l.id === locationId)?.name || 'this pharmacy'
   // Stock changes all day, so the list is read fresh each time it opens.
   const choices = useQuery({
     queryKey: unitChoicesKey(locationId, itemId, orderId),
@@ -42,7 +46,7 @@ export default function UnitChoiceList({ locationId, itemId, itemName, orderId, 
     <div ref={box} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}
       className="w-full max-w-sm overflow-hidden rounded-lg border border-slate-200 bg-white font-sans shadow-lg">
       <div className="border-b border-slate-100 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500">
-        {choices.isLoading ? 'Loading units…' : `${shown.length} available at ${placeName || 'this pharmacy'}`}
+        {choices.isLoading ? 'Loading units…' : `${shown.length} available at ${place}`}
       </div>
       {choices.error && <div role="alert" className="px-3 py-2 text-xs text-red-700">{(choices.error as Error).message}</div>}
       {choices.isSuccess && shown.length === 0 && (
