@@ -17,6 +17,8 @@ import {
 import { dispatchOrderEmails } from '../../lib/customerEmails'
 import { checkoutProblems } from '../../lib/formChecks/peopleChecks'
 import { commonPickupLocations, pickupLocationSelection } from '../../lib/fulfillment'
+import { fulfillmentExtras } from '../../lib/locationChooser'
+import { useVisitor } from '../../components/shop/visitor/VisitorContext'
 import { publicSupabase } from '../../lib/publicSupabase'
 import { revealSoon, toPageTop } from '../../lib/reveal'
 import { newRequestId, newSaveKey, shortRef, withRequestId } from '../../lib/requestId'
@@ -40,6 +42,8 @@ const choiceClass = (selected: boolean, enabled = true) =>
 
 export default function Checkout() {
   const { items, hydrated, clear, setOpen } = useCart()
+  const { enabled: located, visitor } = useVisitor()
+  const extras = located ? fulfillmentExtras(visitor) : undefined
   const router = useRouter()
   const cancelledRef = orderRef(useSearchParams().get('cancelled'))
   const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>('in_store')
@@ -65,7 +69,7 @@ export default function Checkout() {
   const rentItems = items.filter((i) => i.mode === 'rent')
   const buyItems = items.filter((i) => i.mode === 'purchase')
   const deliveryZip = fulfillment === 'delivery' && /^\d{5}/.test(form.zip.trim()) ? form.zip.trim().slice(0, 5) : null
-  const { priceOf, rentTotal, buyTotal, problem, priceNotice, refuseForStock, clearRefusal } = useCartQuote({ items, fulfillment, pickupLocationId, deliveryZip, enabled: hydrated })
+  const { priceOf, rentTotal, buyTotal, problem, priceNotice, refuseForStock, clearRefusal } = useCartQuote({ items, fulfillment, pickupLocationId, deliveryZip, enabled: hydrated, extras })
   // A cart with a purchase always pays online; a rental and a purchase are one payment (128).
   const payment = effectivePayment(paymentChoice, buyItems.length)
   const pickupLocations = commonPickupLocations(items)
@@ -108,10 +112,12 @@ export default function Checkout() {
 
   // Once on arrival: bring the customer's details back, then settle any attempt they left.
   const arrived = useRef(false)
+  const restoredDraft = useRef(false)
   useEffect(() => {
     if (arrived.current) return
     arrived.current = true
     const draft = loadCheckoutDraft()
+    restoredDraft.current = Boolean(draft)
     if (draft) {
       setForm(draft.form)
       setFulfillment(draft.fulfillment)
@@ -121,6 +127,16 @@ export default function Checkout() {
     const ref = cancelledRef ?? pendingCheckout()
     if (ref) void settle(ref, Boolean(cancelledRef))
   }, [cancelledRef, settle])
+
+  // Without a saved draft, start from the visitor's own choice, pharmacy and ZIP (168).
+  const usedVisitor = useRef(false)
+  useEffect(() => {
+    if (!located || !hydrated || usedVisitor.current || restoredDraft.current || (!visitor.zip && !visitor.pharmacy)) return
+    usedVisitor.current = true
+    setFulfillment(visitor.fulfillment === 'pickup' && pickupAvailable ? 'pickup' : deliveryAvailable ? 'delivery' : 'pickup')
+    if (visitor.pharmacy) setPickupLocationId(visitor.pharmacy.id)
+    if (visitor.zip) setForm((f) => (f.zip ? f : { ...f, zip: visitor.zip ?? '' }))
+  }, [located, hydrated, visitor, pickupAvailable, deliveryAvailable])
 
   // The browser's Back button can restore this page from memory without running the above.
   useEffect(() => {
@@ -184,6 +200,7 @@ export default function Checkout() {
         delivery_zip: deliveryZip,
         payment_method: payment,
         agreement_accepted: rentItems.length > 0 && agreed,
+        ...extras,
       }
       const flow = checkoutFlow(rentItems.length, buyItems.length, payment)
 

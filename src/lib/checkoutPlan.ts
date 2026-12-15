@@ -12,6 +12,10 @@ export type CartQuote = {
   prices?: Record<string, number | null>
   sale_prices?: Record<string, number | null>
   shortages?: Shortage[]
+  /** The pharmacy that would fill the cart (168). */
+  location_id?: string | null
+  location_name?: string | null
+  location_phone?: string | null
 }
 
 export const CHECKOUT_REASONS: Record<string, string> = {

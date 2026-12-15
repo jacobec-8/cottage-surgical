@@ -1,20 +1,31 @@
 'use client'
 
 import Link from 'next/link'
-import { X, ShoppingCart, Trash2, Plus, Minus } from 'lucide-react'
+import { X, ShoppingCart, Trash2, Plus, Minus, MapPin, Store } from 'lucide-react'
 import type { Fulfillment } from '../../lib/checkoutPlan'
 import { commonPickupLocations, pickupLocationSelection } from '../../lib/fulfillment'
 import { shopPrice } from '../../lib/shopPrice'
 import { useCart } from './CartContext'
 import { useCartQuote } from './useCartQuote'
 import GoesWellWith from './GoesWellWith'
+import { fulfillmentExtras } from '../../lib/locationChooser'
+import { useVisitor } from './visitor/VisitorContext'
 
 export default function CartDrawer() {
   const { items, open, setOpen, setQty, remove, count } = useCart()
+  const { enabled: located, visitor, openChooser, openFinder } = useVisitor()
   // Pickup or delivery is chosen at checkout; until then show what delivery costs, if it's on offer.
-  const fulfillment: Fulfillment = items.every((item) => item.delivery_enabled) ? 'delivery' : 'pickup'
-  const pickupLocationId = fulfillment === 'pickup' ? pickupLocationSelection(commonPickupLocations(items), '') : ''
-  const { priceOf, rentTotal, buyTotal, problem } = useCartQuote({ items, fulfillment, pickupLocationId, deliveryZip: null, enabled: open })
+  // With the location chooser on, the visitor's own choice and pharmacy lead (168).
+  const pickupHere = commonPickupLocations(items).some((l) => l.id === visitor.pharmacy?.id)
+  const pickingUp = located && visitor.fulfillment === 'pickup' && Boolean(visitor.pharmacy) && pickupHere
+  const fulfillment: Fulfillment = pickingUp || !items.every((item) => item.delivery_enabled) ? 'pickup' : 'delivery'
+  const pickupLocationId = fulfillment === 'pickup'
+    ? (pickingUp && visitor.pharmacy ? visitor.pharmacy.id : pickupLocationSelection(commonPickupLocations(items), ''))
+    : ''
+  const { priceOf, rentTotal, buyTotal, problem, filledBy } = useCartQuote({
+    items, fulfillment, pickupLocationId, deliveryZip: located ? visitor.zip : null, enabled: open,
+    extras: located ? fulfillmentExtras(visitor) : undefined,
+  })
   const close = () => setOpen(false)
 
   return (
@@ -25,6 +36,21 @@ export default function CartDrawer() {
           <div className="flex items-center gap-2 font-semibold"><ShoppingCart size={18} /> Your Cart</div>
           <button onClick={close} aria-label="Close cart" className="p-1 hover:bg-white/10 rounded"><X size={20} /></button>
         </div>
+
+        {located && items.length > 0 && (
+          <div className="flex items-center gap-2 bg-slate-100 px-5 py-2.5 text-sm text-slate-700 shrink-0">
+            {fulfillment === 'pickup' ? <Store size={15} className="text-terracotta shrink-0" /> : <MapPin size={15} className="text-terracotta shrink-0" />}
+            <span className="min-w-0">
+              {fulfillment === 'pickup'
+                ? <>Pickup at <b>{filledBy?.name ?? visitor.pharmacy?.name ?? 'a pharmacy'}</b></>
+                : visitor.zip
+                  ? <>Delivering to <b>{visitor.zip}</b>{filledBy ? <> from <b>{filledBy.name}</b></> : null}</>
+                  : <>Enter your ZIP to see who delivers</>}
+            </span>
+            <button type="button" onClick={() => (fulfillment === 'pickup' ? openFinder(null) : openChooser())}
+              className="ml-auto shrink-0 font-semibold text-brand-600 hover:underline">{visitor.zip || fulfillment === 'pickup' ? 'Change' : 'Enter ZIP'}</button>
+          </div>
+        )}
 
         {items.length === 0 ? (
           <div className="flex-1 grid place-items-center p-8 text-center">

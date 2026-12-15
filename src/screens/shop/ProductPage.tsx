@@ -16,6 +16,8 @@ import ProductDetails from './product/ProductDetails'
 import ProductBuyBox from './product/ProductBuyBox'
 import RentingInfo from './product/RentingInfo'
 import GoesWellWith from '../../components/shop/GoesWellWith'
+import { useProductPlace } from '../../components/shop/visitor/useProductPlace'
+import { useVisitor } from '../../components/shop/visitor/VisitorContext'
 
 export default function ProductPage({
   handle,
@@ -57,13 +59,21 @@ export default function ProductPage({
 
   const rentable = Boolean(p && canRent(p))
   const purchasable = Boolean(p && canBuy(p))
-  const pickupPrice = p ? rentalPriceText(p.pickup_price_range, p.pickup_rental_price) : null
-  const deliveryPrice = p ? rentalPriceText(p.delivery_price_range, p.delivery_rental_price) : null
+  // With a ZIP or pharmacy known, prices are that pharmacy's (168); otherwise today's ranges.
+  const place = useProductPlace(p)
+  const { visitor, choosePharmacy } = useVisitor()
+  const pickupPrice = place?.pickupPrice ?? (p ? rentalPriceText(p.pickup_price_range, p.pickup_rental_price) : null)
+  const deliveryPrice = place?.deliveryPrice ?? (p ? rentalPriceText(p.delivery_price_range, p.delivery_rental_price) : null)
   const addToCart = (mode: 'rent' | 'purchase') => {
     if (!p) return
     if (mode === 'purchase' && !purchasable) return
     const n = Math.min(Math.max(1, qty), 20)
     for (let i = 0; i < n; i++) add(cartItemFor(p, mode))
+    // Picking up from the pharmacy shown here: the cart and checkout use that pharmacy too (168).
+    const shownPickup = place?.choice === 'pickup' ? place.pickup : null
+    if (shownPickup && shownPickup.id !== visitor.pharmacy?.id) {
+      choosePharmacy({ id: shownPickup.id, slug: shownPickup.slug, name: shownPickup.name, phone: shownPickup.phone }, 'pickup')
+    }
   }
   const prices: ProductPrices = { rentable, purchasable, pickupPrice, deliveryPrice }
   // "Rent now" skips the cart drawer and goes straight to checkout.
@@ -94,8 +104,8 @@ export default function ProductPage({
             <div className="lg:row-span-2 w-full max-w-md lg:max-w-none mx-auto aspect-square bg-white border border-slate-200 rounded-2xl grid place-items-center overflow-hidden">
               {p.image_url ? <img src={p.image_url} alt={p.name} className="w-full h-full object-contain p-6 lg:p-8" /> : <span className="text-slate-300">No image</span>}
             </div>
-            <ProductSummary p={p} prices={prices} />
-            <ProductBuyBox p={p} prices={prices} qty={qty} setQty={setQty} onRent={rent} onBuy={() => addToCart('purchase')}
+            <ProductSummary p={place?.salePrice != null ? { ...p, sale_price: place.salePrice } : p} prices={prices} />
+            <ProductBuyBox p={place?.salePrice != null ? { ...p, sale_price: place.salePrice } : p} place={place} prices={prices} qty={qty} setQty={setQty} onRent={rent} onBuy={() => addToCart('purchase')}
               className="lg:col-start-3 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24" />
             <div className="lg:col-start-2 lg:row-start-2"><ProductDetails p={p} rentable={rentable} /></div>
           </div>
