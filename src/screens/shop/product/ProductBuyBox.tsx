@@ -45,7 +45,7 @@ export default function ProductBuyBox({ p, prices, qty, setQty, onRent, onBuy, c
       {place
         ? <PlaceChoice p={p} place={place} priceText={rent ? `${rent.price}/month` : null} />
         : p.delivery_enabled && <div className="flex items-center gap-1.5 text-[15px] text-slate-700"><MapPin size={16} /> Delivering to Nassau &amp; Suffolk</div>}
-      {sellable && <div role="status" className={`text-lg font-bold ${soldOut ? 'text-red-700' : 'text-emerald-700'}`}>{soldOut ? 'Out of stock' : 'In stock'}</div>}
+      {sellable && !outOfArea && <div role="status" className={`text-lg font-bold ${soldOut ? 'text-red-700' : 'text-emerald-700'}`}>{soldOut ? 'Out of stock' : 'In stock'}</div>}
       {soldOut
         ? <p className="text-[15px] text-slate-700">{place ? <>Call {caller.name} at <b>{caller.phone}</b>.</> : 'Out of stock right now. Call us and we’ll let you know when it’s back.'}</p>
         : outOfArea
