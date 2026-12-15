@@ -7,6 +7,7 @@ import { useCart } from './CartContext'
 import CartDrawer from './CartDrawer'
 import HeaderSearch, { type HeaderSearchHandler } from './HeaderSearch'
 import MobileMenu from './MobileMenu'
+import { DeliverySlot, DeliveryStrip } from './visitor/DeliverySlot'
 import { CATEGORY_LINKS, INFO_LINKS, type HeaderLink } from './headerNav'
 
 const hit = 'rounded-md hover:bg-white/10 transition-colors'
@@ -31,13 +32,7 @@ export default function ShopHeader({ onSearch, onHeaderSearch }: { onSearch?: (q
           <Link href="/" className={`flex items-center shrink-0 px-1.5 py-1 ${hit}`} aria-label="Cottage Pharmacy & Surgical — home">
             <img src="/cottage-logo.png" alt="Cottage Pharmacy & Surgical" className="h-10 lg:h-12 w-auto" />
           </Link>
-          <div className="hidden lg:flex items-end gap-1.5 shrink-0 px-2 py-1.5">
-            <MapPin size={20} className="mb-0.5" />
-            <span className="leading-tight">
-              <span className="block text-[13px] text-blue-100/80">Delivering to</span>
-              <span className="block font-bold">Nassau &amp; Suffolk</span>
-            </span>
-          </div>
+          <DeliverySlot />
 
           <HeaderSearch onSearch={onHeaderSearch} className="hidden md:flex flex-1" />
 
@@ -83,7 +78,7 @@ export default function ShopHeader({ onSearch, onHeaderSearch }: { onSearch?: (q
       </nav>
       <div className="md:hidden bg-navy-800 text-blue-100 text-sm h-10 px-4 flex items-center gap-2 font-sans">
         <MapPin size={16} className="shrink-0" />
-        <span className="truncate">Delivering to <strong className="text-white">Nassau &amp; Suffolk</strong> · order by 2 PM</span>
+        <DeliveryStrip />
       </div>
 
       <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} onSearch={onSearch} />

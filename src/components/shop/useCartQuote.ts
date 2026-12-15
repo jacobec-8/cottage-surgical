@@ -11,26 +11,30 @@ import type { CartItem } from './CartContext'
 // While the cart is open, recheck stock so it follows staff changes both ways.
 const STOCK_RECHECK_MS = 15_000
 
-type Args = { items: CartItem[]; fulfillment: Fulfillment; pickupLocationId: string; deliveryZip: string | null; enabled: boolean }
+type Args = {
+  items: CartItem[]; fulfillment: Fulfillment; pickupLocationId: string; deliveryZip: string | null; enabled: boolean
+  /** The visitor's pharmacy and where they came from, passed to routing (168). */
+  extras?: Record<string, string | null>
+}
 
 /**
  * What the cart costs and whether it can be filled, at the pharmacy checkout would
  * use, rentals and purchases together (quote_storefront_cart, 128). Catalog prices
  * show until the quote loads.
  */
-export function useCartQuote({ items, fulfillment, pickupLocationId, deliveryZip, enabled }: Args) {
+export function useCartQuote({ items, fulfillment, pickupLocationId, deliveryZip, enabled, extras }: Args) {
   const lines = (mode: CartItem['mode']) => items.filter((i) => i.mode === mode).map((i) => ({ item_id: i.id, quantity: i.qty }))
   const rentals = lines('rent')
   const purchases = lines('purchase')
   const quote = useQuery({
-    queryKey: ['storefront_cart_quote', fulfillment, pickupLocationId, deliveryZip, rentals, purchases],
+    queryKey: ['storefront_cart_quote', fulfillment, pickupLocationId, deliveryZip, rentals, purchases, extras ?? null],
     enabled: enabled && items.length > 0 && (fulfillment === 'delivery' || Boolean(pickupLocationId)),
     refetchInterval: STOCK_RECHECK_MS,
     queryFn: async () => {
       const { data, error } = await publicSupabase.rpc('quote_storefront_cart', {
         p_rentals: rentals,
         p_purchases: purchases,
-        p_fulfillment: { method: fulfillment, pickup_location_id: fulfillment === 'pickup' ? pickupLocationId : null, delivery_zip: deliveryZip },
+        p_fulfillment: { ...extras, method: fulfillment, pickup_location_id: fulfillment === 'pickup' ? pickupLocationId : null, delivery_zip: deliveryZip },
       })
       if (error) throw error
       return data as CartQuote
@@ -38,7 +42,7 @@ export function useCartQuote({ items, fulfillment, pickupLocationId, deliveryZip
   })
 
   // A shortage reply carries no prices; keep this pharmacy's last quote rather than fall back to list price.
-  const quoteKey = `${fulfillment}|${pickupLocationId}|${deliveryZip ?? ''}`
+  const quoteKey = `${fulfillment}|${pickupLocationId}|${deliveryZip ?? ''}|${extras?.preferred_location_id ?? ''}`
   const [lastQuote, setLastQuote] = useState<{ key: string; quote: CartQuote } | null>(null)
   useEffect(() => {
     if (quote.data?.ok) setLastQuote({ key: quoteKey, quote: quote.data })
@@ -83,6 +87,7 @@ export function useCartQuote({ items, fulfillment, pickupLocationId, deliveryZip
     buyTotal: items.filter((i) => i.mode === 'purchase').reduce((s, i) => s + priceOf(i) * i.qty, 0),
     problem: quoteProblem(quote.data, fulfillment) ?? refused,
     priceNotice,
+    filledBy: priced.ok && priced.location_name ? { id: priced.location_id ?? null, name: priced.location_name, phone: priced.location_phone ?? null } : null,
     refuseForStock,
     clearRefusal: () => setStockRefusal(null),
   }

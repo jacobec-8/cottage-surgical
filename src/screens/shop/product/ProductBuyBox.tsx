@@ -5,6 +5,8 @@ import { MapPin, Minus, Plus } from 'lucide-react'
 import { productPickupLocations, type Product } from '../../../lib/shop'
 import { shopPrice } from '../../../lib/shopPrice'
 import { headlineRent, type ProductPrices } from './ProductSummary'
+import PlaceChoice from '../../../components/shop/visitor/PlaceChoice'
+import type { ProductPlace } from '../../../components/shop/visitor/useProductPlace'
 
 const MAX_QTY = 20
 
@@ -16,14 +18,20 @@ type BuyBoxProps = {
   onRent: (thenCheckout: boolean) => void
   onBuy: () => void
   className?: string
+  /** Where it comes from for this visitor (168); null keeps today's box. */
+  place?: ProductPlace | null
 }
 
 /** The box beside the details: price, stock, when it arrives, quantity and the buttons. */
-export default function ProductBuyBox({ p, prices, qty, setQty, onRent, onBuy, className = '' }: BuyBoxProps) {
+export default function ProductBuyBox({ p, prices, qty, setQty, onRent, onBuy, className = '', place = null }: BuyBoxProps) {
   const rent = headlineRent(p, prices)
   const sellable = prices.rentable || prices.purchasable
-  const soldOut = p.in_stock === false && sellable
-  const stores = p.pickup_enabled ? productPickupLocations(p).map((l) => l.name) : []
+  const soldOut = (place?.soldOut ?? p.in_stock === false) && sellable
+  // With a pharmacy chosen, the call goes to that pharmacy (168).
+  const caller = place?.contact ?? { name: 'us', phone: '(516) 367-9030' }
+  const callHref = `tel:${caller.phone.replace(/[^\d+]/g, '')}`
+  const outOfArea = place?.choice === 'delivery' && place.deliveryReason === 'outside_delivery_area'
+  const stores = p.pickup_enabled && !place ? productPickupLocations(p).map((l) => l.name) : []
   const arrives = p.delivery_enabled
     ? <>Order by <strong>2 PM</strong> and it’s <strong>delivered{p.installation_required ? ' and set up' : ''} today</strong>.</>
     : p.pickup_enabled && p.same_day_pickup ? <>Order now and <strong>pick it up in store today</strong>.</> : null
@@ -34,11 +42,15 @@ export default function ProductBuyBox({ p, prices, qty, setQty, onRent, onBuy, c
       {rent
         ? <div className="hidden lg:flex items-baseline gap-1"><span className="text-3xl font-bold">{rent.price}</span><span className="text-slate-500">/month</span></div>
         : prices.purchasable && <div className="hidden lg:block text-3xl font-bold">{shopPrice(Number(p.sale_price))}</div>}
-      {p.delivery_enabled && <div className="flex items-center gap-1.5 text-[15px] text-slate-700"><MapPin size={16} /> Delivering to Nassau &amp; Suffolk</div>}
+      {place
+        ? <PlaceChoice p={p} place={place} priceText={rent ? `${rent.price}/month` : null} />
+        : p.delivery_enabled && <div className="flex items-center gap-1.5 text-[15px] text-slate-700"><MapPin size={16} /> Delivering to Nassau &amp; Suffolk</div>}
       {sellable && <div role="status" className={`text-lg font-bold ${soldOut ? 'text-red-700' : 'text-emerald-700'}`}>{soldOut ? 'Out of stock' : 'In stock'}</div>}
       {soldOut
-        ? <p className="text-[15px] text-slate-700">Out of stock right now. Call us and we’ll let you know when it’s back.</p>
-        : arrives && sellable && <p className="text-[15px] text-slate-800 leading-snug">{arrives}</p>}
+        ? <p className="text-[15px] text-slate-700">{place ? <>Call {caller.name} at <b>{caller.phone}</b>.</> : 'Out of stock right now. Call us and we’ll let you know when it’s back.'}</p>
+        : outOfArea
+          ? <p className="text-[15px] text-slate-700">We don’t deliver to {place?.offer?.zip} yet.{place?.contact ? <> Questions? Call {place.contact.name} at <b>{place.contact.phone}</b>.</> : null}</p>
+          : arrives && sellable && <p className="text-[15px] text-slate-800 leading-snug">{arrives}</p>}
 
       {sellable && !soldOut && (
         <div className="flex items-center gap-3">
@@ -52,7 +64,7 @@ export default function ProductBuyBox({ p, prices, qty, setQty, onRent, onBuy, c
       )}
 
       {soldOut || !sellable ? (
-        <a href="tel:+15163679030" className="h-12 rounded-full bg-navy hover:bg-navy-800 text-white font-bold grid place-items-center">{soldOut ? 'Call us' : 'Call to order'}</a>
+        <a href={place ? callHref : 'tel:+15163679030'} className="h-12 rounded-full bg-navy hover:bg-navy-800 text-white font-bold grid place-items-center">{soldOut ? (place?.contact ? `Call ${place.contact.name}` : 'Call us') : 'Call to order'}</a>
       ) : (
         <div className="flex flex-col gap-2.5">
           {prices.rentable && <>

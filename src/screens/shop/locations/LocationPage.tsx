@@ -6,6 +6,7 @@ import {
   directionsUrl, fullAddress, hoursLines, mapEmbedUrl, priceLines, productHref, telHref,
   type LocationProduct, type WebsiteLocation,
 } from '../../../lib/locations'
+import { LOCATION_CHOOSER } from '../../../lib/locationChooser'
 
 // /our-locations/<slug>: one pharmacy, the page its Google listing links to (167).
 export default function LocationPage({ location: l }: { location: WebsiteLocation }) {
@@ -60,8 +61,11 @@ export default function LocationPage({ location: l }: { location: WebsiteLocatio
             </div>
 
             <div className="flex flex-wrap gap-2.5">
+              {LOCATION_CHOOSER && (
+                <Link href={`/?store=${encodeURIComponent(l.slug)}&from=location`} className="inline-flex items-center rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold px-4 py-2.5">Shop this location</Link>
+              )}
               {tel && (
-                <a href={tel} className="inline-flex items-center gap-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold px-4 py-2.5">
+                <a href={tel} className={`inline-flex items-center gap-2 rounded-lg font-semibold px-4 py-2.5 ${LOCATION_CHOOSER ? 'border border-slate-300 hover:border-slate-400 text-slate-800' : 'bg-brand-600 hover:bg-brand-700 text-white'}`}>
                   <Phone size={16} aria-hidden="true" /> Call this location
                 </a>
               )}
