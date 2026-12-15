@@ -41,7 +41,14 @@ UPDATE public.staff_module_access SET enabled = true
 \set other 'e2000000-0000-0000-0000-000000000002'
 \set driver 'e3000000-0000-0000-0000-000000000001'
 \set loc 'e1000000-0000-0000-0000-000000000001'
-\set one '[{"item_id": "e7000000-0000-0000-0000-000000000001", "quantity": 1}]'
+-- Staff set each unit by hand (166): one Wheelchair with the oldest free unit chosen.
+CREATE FUNCTION test_one() RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
+  SELECT jsonb_build_array(jsonb_build_object('item_id', 'e7000000-0000-0000-0000-000000000001'::uuid, 'quantity', 1, 'unit_ids',
+    (SELECT jsonb_agg(id) FROM (SELECT id FROM equipment_units
+      WHERE item_id = 'e7000000-0000-0000-0000-000000000001' AND location_id = 'e1000000-0000-0000-0000-000000000001' AND status = 'available'
+      ORDER BY created_at, id LIMIT 1) s)))
+$$;
+GRANT EXECUTE ON FUNCTION test_one() TO PUBLIC;
 
 CREATE OR REPLACE FUNCTION public.test_order(p_name text) RETURNS uuid LANGUAGE sql AS $$
   SELECT o.id FROM public.rental_orders o JOIN public.customers c ON c.id = o.customer_id WHERE c.full_name = p_name;
@@ -67,7 +74,7 @@ SELECT test_assert(:'plain'::jsonb->>'agent' IS NULL AND :'plain'::jsonb->>'text
 
 -- ── A rental staff create waits for the customer ───────────────────────────
 SELECT test_as(:'staff'); SET ROLE authenticated;
-SELECT create_staff_order(NULL, 'rental', :'one', jsonb_build_object('location_id', :'loc', 'method', 'pickup'), NULL, test_new('Pia Pickup')) AS r \gset
+SELECT create_staff_order(NULL, 'rental', test_one(), jsonb_build_object('location_id', :'loc', 'method', 'pickup'), NULL, test_new('Pia Pickup')) AS r \gset
 RESET ROLE; SELECT test_as(NULL);
 SELECT test_order('Pia Pickup') AS pickup_order, test_token('Pia Pickup') AS pickup_token \gset
 SELECT test_assert((:'r'::jsonb->>'ok')::boolean
@@ -145,12 +152,12 @@ SELECT test_assert(:'resend_after'::jsonb->>'reason' = 'already_accepted', 'an a
 SELECT test_as(:'staff'); SET ROLE authenticated;
 DO $$ BEGIN
   SET CONSTRAINTS ALL IMMEDIATE;
-  PERFORM create_staff_order(NULL, 'rental', '[{"item_id": "e7000000-0000-0000-0000-000000000001", "quantity": 1}]',
+  PERFORM create_staff_order(NULL, 'rental', test_one(),
     jsonb_build_object('location_id', 'e1000000-0000-0000-0000-000000000001', 'method', 'delivery', 'payment_amount', 125,
                        'driver_id', 'e3000000-0000-0000-0000-000000000001'), NULL, test_new('Dina Driver Now'));
   RAISE EXCEPTION 'FAILED: New Order gave an unaccepted rental a driver';
 EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'agreement_required:%' THEN RAISE; END IF; END $$;
-SELECT create_staff_order(NULL, 'rental', :'one', jsonb_build_object('location_id', :'loc', 'method', 'delivery', 'payment_amount', 125), NULL, test_new('Del Ivery')) AS r \gset
+SELECT create_staff_order(NULL, 'rental', test_one(), jsonb_build_object('location_id', :'loc', 'method', 'delivery', 'payment_amount', 125), NULL, test_new('Del Ivery')) AS r \gset
 RESET ROLE; SELECT test_as(NULL);
 SELECT test_assert(test_order('Dina Driver Now') IS NULL, 'a refused New Order leaves nothing behind');
 SELECT test_order('Del Ivery') AS delivery_order, test_token('Del Ivery') AS delivery_token \gset
@@ -182,7 +189,7 @@ SELECT test_assert((SELECT driver_id = :'driver' FROM deliveries WHERE id = :'ou
 
 -- ── What isn't held ────────────────────────────────────────────────────────
 SELECT test_as(:'staff'); SET ROLE authenticated;
-SELECT create_staff_order(NULL, 'rental', :'one', jsonb_build_object('location_id', :'loc', 'method', 'pickup'), NULL, test_new('Nomi Nomail', false)) AS r \gset
+SELECT create_staff_order(NULL, 'rental', test_one(), jsonb_build_object('location_id', :'loc', 'method', 'pickup'), NULL, test_new('Nomi Nomail', false)) AS r \gset
 RESET ROLE; SELECT test_as(NULL);
 SELECT test_order('Nomi Nomail') AS nomail_order \gset
 SELECT test_assert((SELECT required AND email_count = 0 AND emailed_at IS NULL FROM rental_agreements WHERE order_id = :'nomail_order')

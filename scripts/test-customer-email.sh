@@ -53,6 +53,8 @@ if ! psql_orders -f "$qa_cluster/schema.sql" > "$qa_cluster/orders-bootstrap.log
 if ! psql_orders -f supabase/migrations/130_staff_order_payment.sql > "$qa_cluster/orders-rerun.log" 2>&1; then cat "$qa_cluster/orders-rerun.log"; exit 1; fi
 if ! psql_orders -f supabase/migrations/136_prices_once.sql > "$qa_cluster/orders-rerun.log" 2>&1; then cat "$qa_cluster/orders-rerun.log"; exit 1; fi
 if ! psql_orders -f supabase/migrations/139_section_switches.sql > "$qa_cluster/orders-rerun.log" 2>&1; then cat "$qa_cluster/orders-rerun.log"; exit 1; fi
+# 166 replaced create_staff_order (staff set each unit); re-running it restores the latest and proves it is safe twice.
+if ! psql_orders -f supabase/migrations/166_unit_set_by_hand.sql > "$qa_cluster/orders-rerun.log" 2>&1; then cat "$qa_cluster/orders-rerun.log"; exit 1; fi
 if ! psql_orders -f tests/sql/staff-order-payment.sql > "$qa_cluster/orders.log" 2>&1; then cat "$qa_cluster/orders.log"; exit 1; fi
 echo "PASS staff-order-payment (a delivery is paid before it is saved; pickups pay at the counter)"
 
@@ -66,6 +68,8 @@ if ! psql_checkout -f supabase/migrations/129_store_collects_payment.sql > "$qa_
 # 136 replaced their checkout functions (prices at each pharmacy); re-running it restores the latest, as the full sequence would.
 if ! psql_checkout -f supabase/migrations/136_prices_once.sql > "$qa_cluster/checkout-rerun.log" 2>&1; then cat "$qa_cluster/checkout-rerun.log"; exit 1; fi
 if ! psql_checkout -f supabase/migrations/139_section_switches.sql > "$qa_cluster/checkout-rerun.log" 2>&1; then cat "$qa_cluster/checkout-rerun.log"; exit 1; fi
+# 166 replaced confirm_rental_request (the units going out come with it); re-running it drops the one 139 put back.
+if ! psql_checkout -f supabase/migrations/166_unit_set_by_hand.sql > "$qa_cluster/checkout-rerun.log" 2>&1; then cat "$qa_cluster/checkout-rerun.log"; exit 1; fi
 # 148 reworded the customer emails those functions write; re-running it keeps the latest wording.
 if ! psql_checkout -f supabase/migrations/148_location_wording.sql > "$qa_cluster/checkout-rerun.log" 2>&1; then cat "$qa_cluster/checkout-rerun.log"; exit 1; fi
 # 159 rebuilt the checkout wrappers (no rental without the agreement); re-running it restores the latest and proves it is safe twice.
@@ -89,3 +93,10 @@ if ! psql_review -f "$qa_cluster/schema.sql" > "$qa_cluster/review-bootstrap.log
 if ! psql_review -f supabase/migrations/165_review_link.sql > "$qa_cluster/review-rerun.log" 2>&1; then cat "$qa_cluster/review-rerun.log"; exit 1; fi
 if ! psql_review -f tests/sql/review-link.sql > "$qa_cluster/review.log" 2>&1; then cat "$qa_cluster/review.log"; exit 1; fi
 echo "PASS review-link (delivered and picked-up emails carry the pharmacy's review link)"
+
+# Staff set the unit on every order by hand (166): its own database.
+"$qa_pg/createdb" -h "$qa_cluster/socket" -p 55451 unit_tests
+psql_units() { "$qa_pg/psql" -X -h "$qa_cluster/socket" -p 55451 -d unit_tests -v ON_ERROR_STOP=1 "$@"; }
+if ! psql_units -f "$qa_cluster/schema.sql" > "$qa_cluster/units-bootstrap.log" 2>&1; then cat "$qa_cluster/units-bootstrap.log"; exit 1; fi
+if ! psql_units -f tests/sql/unit-set-by-hand.sql > "$qa_cluster/units.log" 2>&1; then cat "$qa_cluster/units.log"; exit 1; fi
+echo "PASS unit-set-by-hand (New Order and accepting a request refuse until every unit is set)"

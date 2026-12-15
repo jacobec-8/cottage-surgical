@@ -30,7 +30,14 @@ UPDATE public.staff_module_access SET enabled = true
 
 \set staff 'd2000000-0000-0000-0000-000000000001'
 \set loc 'd1000000-0000-0000-0000-000000000001'
-\set one '[{"item_id": "d7000000-0000-0000-0000-000000000001", "quantity": 1}]'
+-- Staff set each unit by hand (166): one Wheelchair with the oldest free unit chosen.
+CREATE FUNCTION test_one() RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
+  SELECT jsonb_build_array(jsonb_build_object('item_id', 'd7000000-0000-0000-0000-000000000001'::uuid, 'quantity', 1, 'unit_ids',
+    (SELECT jsonb_agg(id) FROM (SELECT id FROM equipment_units
+      WHERE item_id = 'd7000000-0000-0000-0000-000000000001' AND location_id = 'd1000000-0000-0000-0000-000000000001' AND status = 'available'
+      ORDER BY created_at, id LIMIT 1) s)))
+$$;
+GRANT EXECUTE ON FUNCTION test_one() TO PUBLIC;
 
 CREATE OR REPLACE FUNCTION public.test_order(p_name text) RETURNS public.rental_orders LANGUAGE sql AS $$
   SELECT o.* FROM public.rental_orders o JOIN public.customers c ON c.id = o.customer_id WHERE c.full_name = p_name;
@@ -42,9 +49,9 @@ $$;
 
 -- ── A delivery is paid before it is saved ─────────────────────────────────
 SELECT test_as(:'staff'); SET ROLE authenticated;
-SELECT create_staff_order(NULL, 'rental', :'one', jsonb_build_object('location_id', :'loc', 'method', 'delivery'), NULL, test_new('No Pay')) AS r \gset
-SELECT create_staff_order(NULL, 'rental', :'one', jsonb_build_object('location_id', :'loc', 'method', 'delivery', 'payment_amount', 0), NULL, test_new('Zero Pay')) AS z \gset
-SELECT create_staff_order(NULL, 'rental', :'one', jsonb_build_object('location_id', :'loc', 'method', 'delivery', 'payment_amount', 'lots'), NULL, test_new('Word Pay')) AS w \gset
+SELECT create_staff_order(NULL, 'rental', test_one(), jsonb_build_object('location_id', :'loc', 'method', 'delivery'), NULL, test_new('No Pay')) AS r \gset
+SELECT create_staff_order(NULL, 'rental', test_one(), jsonb_build_object('location_id', :'loc', 'method', 'delivery', 'payment_amount', 0), NULL, test_new('Zero Pay')) AS z \gset
+SELECT create_staff_order(NULL, 'rental', test_one(), jsonb_build_object('location_id', :'loc', 'method', 'delivery', 'payment_amount', 'lots'), NULL, test_new('Word Pay')) AS w \gset
 RESET ROLE; SELECT test_as(NULL);
 SELECT test_assert(:'r'::jsonb->>'reason' = 'payment_required' AND (test_order('No Pay')).id IS NULL
   AND NOT EXISTS (SELECT 1 FROM customers WHERE full_name = 'No Pay'),
@@ -52,13 +59,13 @@ SELECT test_assert(:'r'::jsonb->>'reason' = 'payment_required' AND (test_order('
 SELECT test_assert(:'z'::jsonb->>'reason' = 'invalid_amount' AND :'w'::jsonb->>'reason' = 'invalid_amount',
   'the amount taken must be a number above $0');
 SELECT test_as(:'staff'); SET ROLE authenticated;
-SELECT create_staff_order(NULL, 'rental', :'one', jsonb_build_object('location_id', :'loc', 'method', 'delivery', 'payment_amount', 125), 200000, test_new('Huge Deposit')) AS d \gset
+SELECT create_staff_order(NULL, 'rental', test_one(), jsonb_build_object('location_id', :'loc', 'method', 'delivery', 'payment_amount', 125), 200000, test_new('Huge Deposit')) AS d \gset
 RESET ROLE; SELECT test_as(NULL);
 SELECT test_assert(:'d'::jsonb->>'reason' = 'invalid_deposit' AND (test_order('Huge Deposit')).id IS NULL,
   'a deposit over $100,000 is refused before anything is written');
 
 SELECT test_as(:'staff'); SET ROLE authenticated;
-SELECT create_staff_order_once(gen_random_uuid(), NULL, 'rental', :'one',
+SELECT create_staff_order_once(gen_random_uuid(), NULL, 'rental', test_one(),
   jsonb_build_object('location_id', :'loc', 'method', 'delivery', 'payment_amount', 125), 50, test_new('Pat Paid')) AS r \gset
 RESET ROLE; SELECT test_as(NULL);
 SELECT (test_order('Pat Paid')).id AS paid_order \gset
@@ -77,7 +84,7 @@ SELECT test_assert((SELECT coverage_type IS NULL FROM customers WHERE full_name 
 
 -- ── A pickup pays at the counter ──────────────────────────────────────────
 SELECT test_as(:'staff'); SET ROLE authenticated;
-SELECT create_staff_order(NULL, 'rental', :'one', jsonb_build_object('location_id', :'loc', 'method', 'pickup'), NULL, test_new('Pick Later')) AS r \gset
+SELECT create_staff_order(NULL, 'rental', test_one(), jsonb_build_object('location_id', :'loc', 'method', 'pickup'), NULL, test_new('Pick Later')) AS r \gset
 RESET ROLE; SELECT test_as(NULL);
 SELECT test_assert((:'r'::jsonb->>'ok')::boolean AND (test_order('Pick Later')).payment_status = 'unpaid'
   AND NOT EXISTS (SELECT 1 FROM money_records WHERE order_id = (test_order('Pick Later')).id),
@@ -86,8 +93,8 @@ SELECT test_assert((:'r'::jsonb->>'ok')::boolean AND (test_order('Pick Later')).
 -- ── Taking payments follows the store's Billing switch ────────────────────
 UPDATE staff_module_access SET enabled = false WHERE location_id = :'loc' AND module_key = 'billing';
 SELECT test_as(:'staff'); SET ROLE authenticated;
-SELECT create_staff_order(NULL, 'rental', :'one', jsonb_build_object('location_id', :'loc', 'method', 'delivery', 'payment_amount', 125), NULL, test_new('No Billing')) AS r \gset
-SELECT create_staff_order(NULL, 'rental', :'one', jsonb_build_object('location_id', :'loc', 'method', 'pickup'), NULL, test_new('Pickup Billing Off')) AS p \gset
+SELECT create_staff_order(NULL, 'rental', test_one(), jsonb_build_object('location_id', :'loc', 'method', 'delivery', 'payment_amount', 125), NULL, test_new('No Billing')) AS r \gset
+SELECT create_staff_order(NULL, 'rental', test_one(), jsonb_build_object('location_id', :'loc', 'method', 'pickup'), NULL, test_new('Pickup Billing Off')) AS p \gset
 RESET ROLE; SELECT test_as(NULL);
 SELECT test_assert(:'r'::jsonb->>'reason' = 'payment_forbidden' AND (test_order('No Billing')).id IS NULL,
   'staff without Billing can''t take a payment, and nothing is written');
