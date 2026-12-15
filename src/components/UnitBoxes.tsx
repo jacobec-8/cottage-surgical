@@ -78,6 +78,9 @@ function UnitBox({ piece, locationId, orderId, placeName, chosen, onChoose, clai
     return true
   }, [claim, piece.key])
 
+  // After a refusal the cursor stays in the box with the code selected, so the next scan replaces it.
+  const keepScanning = () => { input.current?.focus(); input.current?.select() }
+
   /** Looks up the typed code; `then` is a Save button clicked meanwhile, pressed again once the unit is set. */
   const lookup = async (then?: HTMLButtonElement | null) => {
     const value = code.trim()
@@ -88,14 +91,16 @@ function UnitBox({ piece, locationId, orderId, placeName, chosen, onChoose, clai
       const found = await findOrderUnit(locationId, piece.itemId, value, orderId)
       if (!found.ok || !found.unit_id) {
         setError(scanRefusal(found))
-        input.current?.select()
+        keepScanning()
         return
       }
       const set = take({ unitId: found.unit_id, label: found.unit_label ?? value, serial: found.serial_number ?? null, how: 'scanned' })
       // Wait for the screen to show the unit, so the form's check sees it.
+      if (!set) keepScanning()
       if (set && then?.form) setTimeout(() => then.form?.requestSubmit(then), 0)
     } catch (lookupError) {
       setError((lookupError as Error).message)
+      keepScanning()
     } finally {
       setLooking(false)
     }
@@ -137,14 +142,14 @@ function UnitBox({ piece, locationId, orderId, placeName, chosen, onChoose, clai
         <span className="w-20 shrink-0 text-xs text-slate-500">{label}</span>
         <Checked name={unitFieldName(piece.key)} message={false}>
           <input ref={input} value={code} aria-label={`Asset tag or serial for ${what}`} placeholder="Scan or type tag or serial"
-            autoComplete="off" disabled={looking}
+            autoComplete="off" readOnly={looking} aria-busy={looking || undefined}
             onChange={(e) => { setCode(e.target.value); setError('') }} onKeyDown={keyDown}
             onBlur={(e) => {
               const next = e.relatedTarget as HTMLElement | null
               if (box.current?.contains(next)) return
               void lookup(next instanceof HTMLButtonElement && next.type === 'submit' ? next : null)
             }}
-            className="w-48 max-w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50" />
+            className="w-48 max-w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 read-only:bg-slate-50" />
         </Checked>
         <span className="text-xs text-slate-400">or</span>
         <button type="button" aria-expanded={listOpen} onClick={() => setListOpen((open) => !open)}
