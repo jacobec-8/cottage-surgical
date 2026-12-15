@@ -7,6 +7,9 @@
 -- delivery location" pharmacies take ZIPs that no pharmacy covers; with none,
 -- checkout says the ZIP is outside the delivery area. Pickup is not affected.
 --
+-- Among pharmacies that cover the ZIP, one that lists it still ranks before
+-- the nearest (after "whole cart" and the visitor's pharmacy).
+--
 -- Empty miles means no distance limit: the pharmacy covers every ZIP, and its
 -- ZIP list adds nothing (board rule 4). Existing rows start empty; new rows
 -- start at 15. The 9 pharmacies on the website were set to 15 miles with
@@ -125,7 +128,9 @@ BEGIN
       GROUP BY li.location_id, l.partner_type, l.created_at
       HAVING count(DISTINCT li.equipment_item_id) = cardinality(ARRAY(SELECT DISTINCT unnest(v_item_ids)))
     ) c
+    -- Whole cart, then the visitor's pharmacy, then one that lists the ZIP, then nearest (board v7 rule 4).
     ORDER BY c.in_stock DESC, (c.location_id IS NOT DISTINCT FROM v_preferred) DESC,
+             COALESCE((SELECT v_zip = ANY(z.delivery_zips) FROM public.pickup_locations z WHERE z.id = c.location_id), false) DESC,
              public.storefront_route_rank(c.location_id, v_zip) NULLS LAST,
              CASE WHEN c.partner_type = 'owned' THEN 0 ELSE 1 END, c.created_at, c.location_id
     LIMIT 1;
