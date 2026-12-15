@@ -3,6 +3,7 @@ import 'server-only'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { cache } from 'react'
 import { PRODUCT_FIELDS, WEBSITE_PRODUCTS, type Product } from './shop'
+import { LOCATION_FIELDS, WEBSITE_LOCATIONS, type WebsiteLocation } from './locations'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const PUBLIC_CATALOG_REVALIDATE_SECONDS = 60
@@ -96,4 +97,22 @@ export const getPublicProduct = cache(async (handle: string): Promise<PublicProd
   return byId.data
     ? { status: 'found', product: byId.data as unknown as Product }
     : { status: 'not-found' }
+})
+
+export type WebsiteLocationsLookup =
+  | { status: 'found'; locations: WebsiteLocation[] }
+  | { status: 'unavailable' }
+
+// Pharmacies on the website, for the location pages (167). Same anonymous,
+// one-minute client as the catalog; never the pharmacies table.
+export const getWebsiteLocations = cache(async (): Promise<WebsiteLocationsLookup> => {
+  const supabase = createPublicCatalogClient()
+  if (!supabase) return { status: 'unavailable' }
+
+  const { data, error } = await supabase.from(WEBSITE_LOCATIONS).select(LOCATION_FIELDS).order('name')
+  if (error) {
+    console.error('Server location load failed:', error.message || 'The public locations view is unavailable.')
+    return { status: 'unavailable' }
+  }
+  return { status: 'found', locations: (data ?? []) as unknown as WebsiteLocation[] }
 })
