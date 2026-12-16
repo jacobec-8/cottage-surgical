@@ -6,6 +6,7 @@ import { publicSupabase } from '../../lib/publicSupabase'
 import { withLatestProduct } from '../../lib/cartRefresh'
 import { clearCheckoutDraft, forgetCheckoutKeys, forgetPendingCheckout, pendingCheckout } from '../../lib/checkoutSession'
 import { addLine, removeLine, setLineQty, setLineWay, type ItemWay, type Way } from '../../lib/cartWays'
+import { useVisitor } from './visitor/VisitorContext'
 
 type CartMode = 'rent' | 'purchase'
 export type CartItem = {
@@ -156,8 +157,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   // A line is the product, rent or buy, and its way (cartWays): the same product
   // picked up and delivered stays two lines.
+  const { enabled: located, visitor } = useVisitor()
   const add: Ctx['add'] = (i) => {
-    setItems((cur) => addLine(cur, i))
+    // An item added without a way (product grid, Goes well with) that can only be picked up
+    // goes to the visitor's pharmacy when that pharmacy offers it.
+    const mine = located && !i.way && !i.delivery_enabled ? i.pickup_locations.find((l) => l.id === visitor.pharmacy?.id) : undefined
+    const line = mine ? { ...i, way: 'pickup' as const, pickup_location_id: mine.id, pickup_location_name: mine.name } : i
+    setItems((cur) => addLine(cur, line))
     setOpen(true)
   }
   const setLineQtyFn: Ctx['setLineQty'] = (key, qty) => setItems((cur) => setLineQty(cur, key, qty))

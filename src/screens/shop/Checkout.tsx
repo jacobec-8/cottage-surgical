@@ -71,10 +71,11 @@ export default function Checkout() {
   const rentItems = items.filter((i) => i.mode === 'rent')
   const buyItems = items.filter((i) => i.mode === 'purchase')
   const deliveryZip = fulfillment === 'delivery' && /^\d{5}/.test(form.zip.trim()) ? form.zip.trim().slice(0, 5) : null
-  const { priceOf, rentTotal, buyTotal, problem, priceNotice, refuseForStock, clearRefusal } = useCartQuote({ items, fulfillment, pickupLocationId, deliveryZip, enabled: hydrated, extras })
+  const groupsEarly = located ? cartGroups(items) : []
+  const { priceOf, rentTotal, buyTotal, problem, priceNotice, refuseForStock, clearRefusal } = useCartQuote({ items, fulfillment, pickupLocationId, deliveryZip, enabled: hydrated && groupsEarly.length <= 1, extras })
   // Chooser on: each cart line keeps its own way (cart per item board). One way: today's
   // screen, kept in step with the cart. Several ways: checkout shows the cart's groups.
-  const groups = located ? cartGroups(items) : []
+  const groups = groupsEarly
   const mixed = groups.length > 1
   const [groupPrices, setGroupPrices] = useState<Record<string, GroupPrices>>({})
   const onGroupPrices = useCallback((key: string, value: GroupPrices) => setGroupPrices((current) => ({ ...current, [key]: value })), [])
@@ -220,7 +221,8 @@ export default function Checkout() {
       window.location.assign(url)
     }
     try { await withRequestId(requestId, async () => {
-      if (fulfillment === 'delivery' && !deliveryAvailable) {
+      // A mixed cart is checked per group by the server (170), not against the one-way switch.
+      if (!mixed && fulfillment === 'delivery' && !deliveryAvailable) {
         throw new Error('Delivery is not available for every item in your cart.')
       }
       const customer = { full_name: form.full_name, phone: form.phone, email: form.email }
@@ -567,7 +569,7 @@ export default function Checkout() {
                     </span>
                   </div>
                 )}
-                {priceNotice && <div role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Price updated — {priceNotice}</div>}
+                {priceNotice && !mixed && <div role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Price updated — {priceNotice}</div>}
                 {shownProblem && !error && <div role="alert" className="text-sm text-red-600">{shownProblem}</div>}
                 {error && <div ref={errorRef} role="alert" className="text-sm text-red-600">{error}</div>}
                 <button type="submit" disabled={busy || releasing || Boolean(unsettled) || Boolean(shownProblem)} className="w-full bg-terracotta hover:opacity-90 text-white rounded-lg py-3 font-semibold disabled:opacity-50">
