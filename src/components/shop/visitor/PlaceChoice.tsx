@@ -8,16 +8,14 @@ import { useVisitor } from './VisitorContext'
 const OPTION = 'flex gap-2.5 items-start rounded-xl border-[1.5px] px-3 py-2.5 leading-snug text-[15px]'
 
 /** Deliver or pick up, in the buy box (board W1). Replaces "Delivering to Nassau & Suffolk". */
-export default function PlaceChoice({ p, place, priceText }: { p: Product; place: ProductPlace; priceText: string | null }) {
-  const { visitor, setFulfillment, choosePharmacy, openChooser, openFinder } = useVisitor()
+export default function PlaceChoice({ p, place, priceText, onPick }: { p: Product; place: ProductPlace; priceText: string | null; onPick: (choice: 'delivery' | 'pickup') => void }) {
+  const { visitor, choosePharmacy, openChooser, openFinder } = useVisitor()
   const zip = visitor.zip
+  // This product only; choosing its pickup pharmacy also makes it the visitor's pharmacy.
   const pick = (choice: 'delivery' | 'pickup') => {
-    if (choice === 'pickup' && place.pickup && place.pickup.id !== visitor.pharmacy?.id) {
-      const x = place.pickup
-      choosePharmacy({ id: x.id, slug: x.slug, name: x.name, phone: x.phone }, 'pickup')
-    } else {
-      setFulfillment(choice)
-    }
+    onPick(choice)
+    const x = place.pickup
+    if (choice === 'pickup' && x && x.id !== visitor.pharmacy?.id) choosePharmacy({ id: x.id, slug: x.slug, name: x.name, phone: x.phone })
   }
   const finder = () => openFinder({ id: p.id, name: p.name, image_url: p.image_url, priceText })
 

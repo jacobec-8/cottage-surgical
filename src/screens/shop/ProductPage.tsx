@@ -60,7 +60,9 @@ export default function ProductPage({
   const rentable = Boolean(p && canRent(p))
   const purchasable = Boolean(p && canBuy(p))
   // With a ZIP or pharmacy known, prices are that pharmacy's (168); otherwise today's ranges.
-  const place = useProductPlace(p)
+  // Delivery unless pickup is picked on this product's page (cart per item board).
+  const [picked, setPicked] = useState<{ handle: string; choice: 'delivery' | 'pickup' } | null>(null)
+  const place = useProductPlace(p, picked?.handle === handle ? picked.choice : null)
   const { visitor, choosePharmacy } = useVisitor()
   const pickupPrice = place?.pickupPrice ?? (p ? rentalPriceText(p.pickup_price_range, p.pickup_rental_price) : null)
   const deliveryPrice = place?.deliveryPrice ?? (p ? rentalPriceText(p.delivery_price_range, p.delivery_rental_price) : null)
@@ -68,11 +70,14 @@ export default function ProductPage({
     if (!p) return
     if (mode === 'purchase' && !purchasable) return
     const n = Math.min(Math.max(1, qty), 20)
-    for (let i = 0; i < n; i++) add(cartItemFor(p, mode))
-    // Picking up from the pharmacy shown here: the cart and checkout use that pharmacy too (168).
+    // The way chosen here goes into the cart with this item (cart per item board).
     const shownPickup = place?.choice === 'pickup' ? place.pickup : null
+    const way = !place ? {}
+      : shownPickup ? { way: 'pickup' as const, pickup_location_id: shownPickup.id, pickup_location_name: shownPickup.name }
+      : { way: 'delivery' as const, pickup_location_id: null, pickup_location_name: null }
+    for (let i = 0; i < n; i++) add({ ...cartItemFor(p, mode), ...way })
     if (shownPickup && shownPickup.id !== visitor.pharmacy?.id) {
-      choosePharmacy({ id: shownPickup.id, slug: shownPickup.slug, name: shownPickup.name, phone: shownPickup.phone }, 'pickup')
+      choosePharmacy({ id: shownPickup.id, slug: shownPickup.slug, name: shownPickup.name, phone: shownPickup.phone })
     }
   }
   const prices: ProductPrices = { rentable, purchasable, pickupPrice, deliveryPrice }
@@ -105,7 +110,7 @@ export default function ProductPage({
               {p.image_url ? <img src={p.image_url} alt={p.name} className="w-full h-full object-contain p-6 lg:p-8" /> : <span className="text-slate-300">No image</span>}
             </div>
             <ProductSummary p={place?.salePrice != null ? { ...p, sale_price: place.salePrice } : p} prices={prices} />
-            <ProductBuyBox p={place?.salePrice != null ? { ...p, sale_price: place.salePrice } : p} place={place} prices={prices} qty={qty} setQty={setQty} onRent={rent} onBuy={() => addToCart('purchase')}
+            <ProductBuyBox p={place?.salePrice != null ? { ...p, sale_price: place.salePrice } : p} place={place} onPick={(choice) => setPicked({ handle, choice })} prices={prices} qty={qty} setQty={setQty} onRent={rent} onBuy={() => addToCart('purchase')}
               className="lg:col-start-3 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24" />
             <div className="lg:col-start-2 lg:row-start-2"><ProductDetails p={p} rentable={rentable} /></div>
           </div>

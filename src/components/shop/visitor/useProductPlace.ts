@@ -28,7 +28,7 @@ export type ProductPlace = {
 }
 
 /** Where this product would come from for this visitor (board W1). Null when the switch is off. */
-export function useProductPlace(p: Product | null | undefined): ProductPlace | null {
+export function useProductPlace(p: Product | null | undefined, picked: FulfillmentChoice | null = null): ProductPlace | null {
   const { enabled, visitor } = useVisitor()
   const offer = useItemOffer(p?.id ?? null, visitor.zip, visitor.pharmacy?.id ?? null, enabled && Boolean(p))
   if (!enabled || !p) return null
@@ -38,7 +38,8 @@ export function useProductPlace(p: Product | null | undefined): ProductPlace | n
   const pickup = pickupPharmacy(data, visitor.pharmacy?.id ?? null)
   const canDeliver = p.delivery_enabled
   const canPickUp = p.pickup_enabled && (data ? Boolean(pickup) : true)
-  const choice: FulfillmentChoice = visitor.fulfillment === 'pickup' && canPickUp ? 'pickup' : canDeliver ? 'delivery' : 'pickup'
+  // Each product starts on delivery; pickup only when picked on this product's page.
+  const choice: FulfillmentChoice = picked === 'pickup' && canPickUp ? 'pickup' : canDeliver ? 'delivery' : 'pickup'
   const chosen = choice === 'pickup' ? pickup : delivery
   const deliveryReason = data?.delivery && !data.delivery.location_id ? data.delivery.reason ?? null : null
 
