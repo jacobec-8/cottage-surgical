@@ -4,6 +4,7 @@ import { ShoppingCart, Store, Truck } from 'lucide-react'
 import type { CartItem } from '../../components/shop/CartContext'
 import type { Fulfillment } from '../../lib/checkoutPlan'
 import { shopPrice } from '../../lib/shopPrice'
+import { lineKey } from '../../lib/cartWays'
 
 type Props = {
   items: CartItem[]
@@ -16,10 +17,12 @@ type Props = {
   fulfillment: Fulfillment
   /** The pickup store or the delivery address, once known. */
   where: string | null
+  /** A cart going several ways (cart per item board): one block per way. */
+  groups?: { key: string; method: 'delivery' | 'pickup'; label: string; count: number }[]
 }
 
 /** The items being ordered stay on screen beside the form; prices big and bold, details small. */
-export default function CheckoutSummary({ items, priceOf, rentTotal, buyTotal, due, payLater, onEdit, fulfillment, where }: Props) {
+export default function CheckoutSummary({ items, priceOf, rentTotal, buyTotal, due, payLater, onEdit, fulfillment, where, groups }: Props) {
   const pickup = fulfillment === 'pickup'
   const FulfillmentIcon = pickup ? Store : Truck
   return (
@@ -28,16 +31,29 @@ export default function CheckoutSummary({ items, priceOf, rentTotal, buyTotal, d
         <h2 className="font-semibold text-navy">Your order</h2>
         <button type="button" onClick={onEdit} className="text-sm font-medium text-terracotta hover:underline">Edit cart</button>
       </div>
-      <div data-testid="summary-fulfillment" className="mt-3 flex items-center gap-3 rounded-xl bg-navy/5 px-3 py-2.5">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-navy text-white"><FulfillmentIcon size={18} /></span>
-        <div className="min-w-0">
-          <div className="text-sm font-bold uppercase tracking-wide text-navy">{pickup ? 'Pickup' : 'Delivery'}</div>
-          {where && <div className="truncate text-xs text-slate-500">{where}</div>}
+      {groups ? groups.map((g) => {
+        const Icon = g.method === 'pickup' ? Store : Truck
+        return (
+          <div key={g.key} data-testid="summary-fulfillment" className="mt-3 flex items-center gap-3 rounded-xl bg-navy/5 px-3 py-2.5">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-navy text-white"><Icon size={18} /></span>
+            <div className="min-w-0">
+              <div className="text-sm font-bold uppercase tracking-wide text-navy">{g.method === 'pickup' ? 'Pickup' : 'Delivery'}</div>
+              <div className="truncate text-xs text-slate-500">{g.label} · {g.count} {g.count === 1 ? 'item' : 'items'}</div>
+            </div>
+          </div>
+        )
+      }) : (
+        <div data-testid="summary-fulfillment" className="mt-3 flex items-center gap-3 rounded-xl bg-navy/5 px-3 py-2.5">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-navy text-white"><FulfillmentIcon size={18} /></span>
+          <div className="min-w-0">
+            <div className="text-sm font-bold uppercase tracking-wide text-navy">{pickup ? 'Pickup' : 'Delivery'}</div>
+            {where && <div className="truncate text-xs text-slate-500">{where}</div>}
+          </div>
         </div>
-      </div>
+      )}
       <ul className="mt-2 divide-y divide-slate-100">
         {items.map((i) => (
-          <li key={`${i.id}:${i.mode}`} className="flex items-center gap-3 py-3">
+          <li key={lineKey(i)} className="flex items-center gap-3 py-3">
             <div className="w-14 h-14 bg-slate-50 rounded-lg grid place-items-center shrink-0 overflow-hidden">
               {i.image_url ? <img src={i.image_url} alt="" className="w-full h-full object-contain" /> : <ShoppingCart className="text-slate-300" size={18} />}
             </div>

@@ -29,6 +29,8 @@ import { shopPrice } from '../../lib/shopPrice'
 import { outOfStockMessage } from '../../lib/stockMessage'
 import CheckoutSummary from './CheckoutSummary'
 import { agreementPageHref } from '../../lib/rentalAgreement'
+import { cartGroups, lineKey, type Way } from '../../lib/cartWays'
+import GroupPricer, { type GroupPrices } from '../../components/shop/cart/GroupPricer'
 
 // One key per create in this checkout, kept in the tab so a reload after a lost
 // reply reuses it: the repeat returns the first order, never a second one (migration 118).
@@ -41,7 +43,7 @@ const choiceClass = (selected: boolean, enabled = true) =>
   `rounded-xl border p-3 transition ${enabled ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'} ${selected ? 'border-navy bg-navy/5 ring-1 ring-navy' : 'border-slate-200 hover:border-slate-300'}`
 
 export default function Checkout() {
-  const { items, hydrated, clear, setOpen } = useCart()
+  const { items, hydrated, clear, setOpen, setLineWay } = useCart()
   const { enabled: located, visitor } = useVisitor()
   const extras = located ? fulfillmentExtras(visitor) : undefined
   const router = useRouter()
@@ -60,7 +62,7 @@ export default function Checkout() {
   const placeRef = useRef<HTMLDivElement>(null)
   const errorRef = useRef<HTMLDivElement>(null)
   const [marks, setMarks] = useState<Record<string, string>>({})
-  const [done, setDone] = useState<{ numbers: number[]; fulfillment: Fulfillment } | null>(null)
+  const [done, setDone] = useState<{ numbers: number[]; fulfillment: Fulfillment; mixed?: boolean } | null>(null)
   const [notice, setNotice] = useState('')
   const [releasing, setReleasing] = useState(false)
   // A combined payment we couldn't close in Stripe: it could still be paid, so no new one starts.
@@ -69,7 +71,23 @@ export default function Checkout() {
   const rentItems = items.filter((i) => i.mode === 'rent')
   const buyItems = items.filter((i) => i.mode === 'purchase')
   const deliveryZip = fulfillment === 'delivery' && /^\d{5}/.test(form.zip.trim()) ? form.zip.trim().slice(0, 5) : null
-  const { priceOf, rentTotal, buyTotal, problem, priceNotice, refuseForStock, clearRefusal } = useCartQuote({ items, fulfillment, pickupLocationId, deliveryZip, enabled: hydrated, extras })
+  const groupsEarly = located ? cartGroups(items) : []
+  const { priceOf, rentTotal, buyTotal, problem, priceNotice, refuseForStock, clearRefusal } = useCartQuote({ items, fulfillment, pickupLocationId, deliveryZip, enabled: hydrated && groupsEarly.length <= 1, extras })
+  // Chooser on: each cart line keeps its own way (cart per item board). One way: today's
+  // screen, kept in step with the cart. Several ways: checkout shows the cart's groups.
+  const groups = groupsEarly
+  const mixed = groups.length > 1
+  const [groupPrices, setGroupPrices] = useState<Record<string, GroupPrices>>({})
+  const onGroupPrices = useCallback((key: string, value: GroupPrices) => setGroupPrices((current) => ({ ...current, [key]: value })), [])
+  const mixedPrices = groups.map((g) => groupPrices[g.key]).filter((g): g is GroupPrices => Boolean(g))
+  const shownPriceOf = mixed ? (item: (typeof items)[number]) => groupPrices[groups.find((g) => g.items.includes(item))?.key ?? '']?.prices[lineKey(item)] ?? item.price : priceOf
+  const shownRent = mixed ? mixedPrices.reduce((sum, g) => sum + g.rent, 0) : rentTotal
+  const shownBuy = mixed ? mixedPrices.reduce((sum, g) => sum + g.buy, 0) : buyTotal
+  const shownProblem = mixed ? mixedPrices.map((g) => g.problem).find(Boolean) ?? null : problem
+  const deliveryGroup = groups.find((g) => g.way.method === 'delivery')
+  const placeOf = (way: Way) => way.method === 'pickup' ? items.flatMap((i) => i.pickup_locations).find((l) => l.id === way.locationId) : undefined
+  // Every line goes this way; checkout and cart stay the same.
+  const setAllWays = (way: Way) => { for (const item of items) setLineWay(lineKey(item), way) }
   // A cart with a purchase always pays online; a rental and a purchase are one payment (128).
   const payment = effectivePayment(paymentChoice, buyItems.length)
   const pickupLocations = commonPickupLocations(items)
@@ -80,6 +98,11 @@ export default function Checkout() {
     setForm({ ...form, [k]: e.target.value })
   const chooseFulfillment = (choice: Fulfillment) => {
     setFulfillment(choice)
+    if (located) {
+      const place = pickupLocations.find((l) => l.id === pickupLocationId) ?? pickupLocations[0]
+      if (choice === 'delivery') setAllWays({ method: 'delivery' })
+      else if (place) setAllWays({ method: 'pickup', locationId: place.id, locationName: place.name })
+    }
     revealSoon(() => placeRef.current)
   }
   const showError = (message: string) => {
@@ -133,10 +156,19 @@ export default function Checkout() {
   useEffect(() => {
     if (!located || !hydrated || usedVisitor.current || restoredDraft.current || (!visitor.zip && !visitor.pharmacy)) return
     usedVisitor.current = true
-    setFulfillment(visitor.fulfillment === 'pickup' && pickupAvailable ? 'pickup' : deliveryAvailable ? 'delivery' : 'pickup')
-    if (visitor.pharmacy) setPickupLocationId(visitor.pharmacy.id)
     if (visitor.zip) setForm((f) => (f.zip ? f : { ...f, zip: visitor.zip ?? '' }))
-  }, [located, hydrated, visitor, pickupAvailable, deliveryAvailable])
+  }, [located, hydrated, visitor])
+
+  // One-way cart: checkout starts from the cart's way, so they never disagree.
+  const oneWay = located && groups.length === 1 ? groups[0].way : null
+  const oneWayKey = oneWay ? (oneWay.method === 'pickup' ? `pickup:${oneWay.locationId}` : 'delivery') : ''
+  useEffect(() => {
+    if (!oneWay) return
+    if (oneWay.method === 'pickup') { setFulfillment('pickup'); setPickupLocationId(oneWay.locationId) }
+    else setFulfillment('delivery')
+    // oneWayKey stands for oneWay.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [oneWayKey])
 
   // The browser's Back button can restore this page from memory without running the above.
   useEffect(() => {
@@ -162,7 +194,9 @@ export default function Checkout() {
     e.preventDefault()
     if (submittingRef.current || unsettled) return
     // The form's own checks first: a flagged field turns red, gets the cursor, and nothing is sent.
-    const found = checkoutProblems(form, fulfillment, Boolean(selectedPickupLocation), { needed: rentItems.length > 0, accepted: agreed })
+    const found = mixed
+      ? checkoutProblems(form, deliveryGroup ? 'delivery' : 'pickup', true, { needed: rentItems.length > 0, accepted: agreed })
+      : checkoutProblems(form, fulfillment, Boolean(selectedPickupLocation), { needed: rentItems.length > 0, accepted: agreed })
     setMarks(fieldErrorsOf(found))
     const requestId = newRequestId()
     if (found.length) {
@@ -187,7 +221,8 @@ export default function Checkout() {
       window.location.assign(url)
     }
     try { await withRequestId(requestId, async () => {
-      if (fulfillment === 'delivery' && !deliveryAvailable) {
+      // A mixed cart is checked per group by the server (170), not against the one-way switch.
+      if (!mixed && fulfillment === 'delivery' && !deliveryAvailable) {
         throw new Error('Delivery is not available for every item in your cart.')
       }
       const customer = { full_name: form.full_name, phone: form.phone, email: form.email }
@@ -203,6 +238,51 @@ export default function Checkout() {
         ...extras,
       }
       const flow = checkoutFlow(rentItems.length, buyItems.length, payment)
+
+      // Several ways in one cart (170): every group goes together, as one payment or one request.
+      if (mixed) {
+        const groupsPayload = groups.map((g) => ({
+          method: g.way.method,
+          pickup_location_id: g.way.method === 'pickup' ? g.way.locationId : null,
+          rentals: g.items.filter((i) => i.mode === 'rent').map((i) => ({ item_id: i.id, quantity: i.qty })),
+          purchases: g.items.filter((i) => i.mode === 'purchase').map((i) => ({ item_id: i.id, quantity: i.qty })),
+        }))
+        const groupAddress = deliveryGroup ? { line1: form.line1, city: form.city, state: form.state, zip: form.zip } : { line1: '', city: '', state: 'NY', zip: '' }
+        const groupExtras = { ...extras, payment_method: payment, agreement_accepted: rentItems.length > 0 && agreed }
+        const stockRefusal = (data: { shortages?: Parameters<typeof outOfStockMessage>[0]; group?: number }) =>
+          outOfStockMessage(data.shortages, groups[(data.group ?? 1) - 1]?.way.method ?? 'delivery')
+        if (payment === 'online') {
+          const { data, error: rpcError } = await publicSupabase.rpc('create_stripe_groups_checkout_once', {
+            p_request_key: keys.cart, p_groups: groupsPayload, p_customer: customer, p_address: groupAddress,
+            p_notes: form.notes || null, p_redirect_base: window.location.origin, p_extras: groupExtras,
+          })
+          if (rpcError) throw new UnconfirmedSave('network', LOST_REPLY, true)
+          const uncertain = unconfirmedReply(data?.reason)
+          if (uncertain) throw uncertain
+          if (data?.reason === 'out_of_stock') throw refused('cart', new Error(stockRefusal(data)))
+          if (!data?.ok) throw refused('cart', new Error(CHECKOUT_REASONS[data?.reason] || 'We couldn’t start your payment. Please call us.'))
+          saveCheckoutDraft({ form, fulfillment, pickupLocationId, payment })
+          rememberPendingCheckout(data.order_id)
+          toStripe(data.checkout_url)
+          return
+        }
+        const { data, error: rpcError } = await publicSupabase.rpc('submit_rental_request_groups_once', {
+          p_request_key: keys.rent, p_groups: groupsPayload, p_customer: customer, p_address: groupAddress,
+          p_notes: form.notes || null, p_extras: groupExtras,
+        })
+        if (rpcError) throw new UnconfirmedSave('network', LOST_REPLY, true)
+        const uncertain = unconfirmedReply(data?.reason)
+        if (uncertain) throw uncertain
+        if (data?.reason === 'out_of_stock') throw refused('rent', new Error(stockRefusal(data)))
+        if (!data?.ok) throw refused('rent', new Error(CHECKOUT_REASONS[data?.reason] || 'We couldn’t submit your rental request. Please call us.'))
+        for (const id of (data.order_ids ?? [data.order_id]) as string[]) void dispatchOrderEmails(id)
+        clear()
+        clearCheckoutDraft()
+        forgetCheckoutKeys()
+        setDone({ numbers: data.order_nos ?? [data.order_no], fulfillment: 'delivery', mixed: true })
+        toPageTop()
+        return
+      }
 
       // A rental and a purchase: one Stripe payment, two orders from one pharmacy (128).
       if (flow === 'cart') {
@@ -335,10 +415,12 @@ export default function Checkout() {
             <CheckCircle className="mx-auto text-emerald-600 mb-4" size={48} />
             <h1 className="font-serif font-bold text-navy text-3xl">Request received: {done.numbers.map((n) => `#${n}`).join(' & ')}</h1>
             <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-navy px-4 py-1.5 text-sm font-bold uppercase tracking-wide text-white">
-              {done.fulfillment === 'pickup' ? <Store size={16} /> : <Truck size={16} />}{done.fulfillment === 'pickup' ? 'Pickup' : 'Delivery'}
+              {done.mixed ? <><Truck size={16} />Delivery &amp; <Store size={16} />Pickup</> : <>{done.fulfillment === 'pickup' ? <Store size={16} /> : <Truck size={16} />}{done.fulfillment === 'pickup' ? 'Pickup' : 'Delivery'}</>}
             </div>
             <p className="text-slate-600 mt-3">
-              {done.fulfillment === 'pickup'
+              {done.mixed
+                ? 'Our team will review availability, then contact you to take payment and confirm your delivery and your pickup.'
+                : done.fulfillment === 'pickup'
                 ? 'Our team will review availability and contact you to confirm your pickup. You’ll pay in store when you pick up.'
                 : 'Our team will review availability, then call you to take payment and confirm your delivery.'}
             </p>
@@ -365,8 +447,10 @@ export default function Checkout() {
             )}
             <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
               <div className="lg:order-last">
-                <CheckoutSummary items={items} priceOf={priceOf} rentTotal={rentTotal} buyTotal={buyTotal}
-                  due={dueToday(rentTotal, buyTotal, payment)} payLater={payment !== 'online'} onEdit={() => setOpen(true)}
+                {mixed && groups.map((g) => <GroupPricer key={g.key} group={g} zip={/^\d{5}/.test(form.zip.trim()) ? form.zip.trim().slice(0, 5) : visitor.zip} extras={extras} enabled={hydrated} onResult={onGroupPrices} />)}
+                <CheckoutSummary items={items} priceOf={shownPriceOf} rentTotal={shownRent} buyTotal={shownBuy}
+                  due={dueToday(shownRent, shownBuy, payment)} payLater={payment !== 'online'} onEdit={() => setOpen(true)}
+                  groups={mixed ? groups.map((g) => ({ key: g.key, method: g.way.method, label: g.way.method === 'pickup' ? g.way.locationName : (form.zip.trim() || visitor.zip || 'Your address'), count: g.items.reduce((n, i) => n + i.qty, 0) })) : undefined}
                   fulfillment={fulfillment} where={fulfillment === 'pickup'
                     ? selectedPickupLocation ? `${selectedPickupLocation.name}, ${selectedPickupLocation.address_city}` : null
                     : [form.line1, form.city, form.zip].filter((part) => part.trim()).join(', ') || null} />
@@ -377,6 +461,39 @@ export default function Checkout() {
                   <input placeholder="Phone" value={form.phone} onChange={set('phone')} className={INPUT} />
                   <Checked name="email" message={false}><input inputMode="email" placeholder="Email" value={form.email} onChange={set('email')} className={INPUT} /></Checked>
                 </div>
+                {mixed ? (
+                  <div ref={placeRef} className="space-y-3">
+                    <div className="text-sm font-semibold text-navy">How you’ll receive your order</div>
+                    {groups.map((g) => {
+                      const place = placeOf(g.way)
+                      return (
+                        <section key={g.key} aria-label={g.way.method === 'pickup' ? 'Pickup' : 'Delivery'} className="rounded-xl border border-slate-200 p-3 space-y-2">
+                          <div className="flex items-center gap-2 text-sm font-semibold text-navy">
+                            {g.way.method === 'pickup' ? <Store size={16} /> : <Truck size={16} />}
+                            {g.way.method === 'pickup' ? `Pickup at ${g.way.locationName}` : `Delivery to ${form.zip.trim() || visitor.zip || 'your address'}`}
+                          </div>
+                          <ul className="text-xs text-slate-600 space-y-0.5">
+                            {g.items.map((i) => <li key={lineKey(i)}>{i.name}{i.qty > 1 ? ` × ${i.qty}` : ''}</li>)}
+                          </ul>
+                          {g.way.method === 'delivery' ? (
+                            <div className="grid grid-cols-2 gap-3">
+                              <Checked name="line1" message={false}><input placeholder="Delivery address" value={form.line1} onChange={set('line1')} className={`col-span-2 ${INPUT}`} /></Checked>
+                              <Checked name="city" message={false}><input placeholder="City" value={form.city} onChange={set('city')} className={INPUT} /></Checked>
+                              <Checked name="zip" message={false}><input placeholder="ZIP" inputMode="numeric" value={form.zip} onChange={set('zip')} className={INPUT} /></Checked>
+                            </div>
+                          ) : place && (
+                            <div className="rounded-lg bg-slate-50 p-2.5 text-xs leading-5 text-slate-600 flex items-start gap-2">
+                              <MapPin size={14} className="mt-0.5 shrink-0" />
+                              <span>{place.address_line1}{place.address_line2 ? `, ${place.address_line2}` : ''}, {place.address_city}, {place.address_state} {place.address_zip}{place.phone ? ` · ${place.phone}` : ''}</span>
+                            </div>
+                          )}
+                        </section>
+                      )
+                    })}
+                    <p className="text-xs text-slate-500">To change how an item is received, <button type="button" onClick={() => setOpen(true)} className="font-semibold text-terracotta underline underline-offset-2">edit your cart</button>.</p>
+                  </div>
+                ) : (
+                  <>
                 <fieldset>
                   <legend className="mb-2 text-sm font-semibold text-navy">How would you like to receive your order?</legend>
                   <div className="grid grid-cols-2 gap-2">
@@ -397,7 +514,7 @@ export default function Checkout() {
                 {fulfillment === 'pickup' ? (
                   <div ref={placeRef} className="space-y-2">
                     <label className="block text-sm font-semibold text-navy" htmlFor="pickup-location">Pickup location</label>
-                    <Checked name="pickupLocation" message={false}><select id="pickup-location" value={pickupLocationId} onChange={(event) => setPickupLocationId(event.target.value)} className={`w-full ${INPUT}`}>
+                    <Checked name="pickupLocation" message={false}><select id="pickup-location" value={pickupLocationId} onChange={(event) => { setPickupLocationId(event.target.value); const place = pickupLocations.find((l) => l.id === event.target.value); if (located && place) setAllWays({ method: 'pickup', locationId: place.id, locationName: place.name }) }} className={`w-full ${INPUT}`}>
                       {pickupLocations.length > 1 && <option value="">Select a pickup location…</option>}
                       {pickupLocations.map((location) => <option key={location.id} value={location.id}>{location.name} — {location.address_city}</option>)}
                     </select></Checked>
@@ -416,6 +533,8 @@ export default function Checkout() {
                     <Checked name="zip" message={false}><input placeholder="ZIP" inputMode="numeric" value={form.zip} onChange={set('zip')} className={INPUT} /></Checked>
                   </div>
                 )}
+                  </>
+                )}
                 <textarea placeholder={`${fulfillment === 'pickup' ? 'Pickup' : 'Delivery'} instructions (optional)`} value={form.notes} onChange={set('notes')} rows={2} className={`w-full ${INPUT}`} />
                 {rentItems.length > 0 && payLaterAllowed(buyItems.length) ? (
                   <fieldset>
@@ -431,7 +550,7 @@ export default function Checkout() {
                         <input type="radio" name="payment-choice" value="online" checked={paymentChoice === 'online'} onChange={() => setPaymentChoice('online')} className="sr-only" />
                         <CreditCard size={20} className="mb-2 text-navy" />
                         <span className="block text-sm font-semibold text-navy">Pay Online</span>
-                        <span className="mt-0.5 block text-xs leading-5 text-slate-500">Pay {shopPrice(rentTotal)} securely with Stripe.</span>
+                        <span className="mt-0.5 block text-xs leading-5 text-slate-500">Pay {shopPrice(shownRent)} securely with Stripe.</span>
                       </label>
                     </div>
                   </fieldset>
@@ -450,10 +569,10 @@ export default function Checkout() {
                     </span>
                   </div>
                 )}
-                {priceNotice && <div role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Price updated — {priceNotice}</div>}
-                {problem && !error && <div role="alert" className="text-sm text-red-600">{problem}</div>}
+                {priceNotice && !mixed && <div role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Price updated — {priceNotice}</div>}
+                {shownProblem && !error && <div role="alert" className="text-sm text-red-600">{shownProblem}</div>}
                 {error && <div ref={errorRef} role="alert" className="text-sm text-red-600">{error}</div>}
-                <button type="submit" disabled={busy || releasing || Boolean(unsettled) || Boolean(problem)} className="w-full bg-terracotta hover:opacity-90 text-white rounded-lg py-3 font-semibold disabled:opacity-50">
+                <button type="submit" disabled={busy || releasing || Boolean(unsettled) || Boolean(shownProblem)} className="w-full bg-terracotta hover:opacity-90 text-white rounded-lg py-3 font-semibold disabled:opacity-50">
                   {busy
                     ? (payment === 'online' ? 'Redirecting…' : 'Submitting…')
                     : payment === 'online' ? 'Continue to Secure Payment' : 'Submit Request'}

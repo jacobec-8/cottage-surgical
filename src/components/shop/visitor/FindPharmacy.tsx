@@ -100,7 +100,7 @@ export default function FindPharmacy({ open, item, onClose }: { open: boolean; i
                     </div>
                     {(!item || p.pickup) && (
                       <button type="button" disabled={chosen}
-                        onClick={() => { choosePharmacy({ id: p.id, slug: p.slug, name: p.name, phone: p.phone }, 'pickup'); onClose() }}
+                        onClick={() => { choosePharmacy({ id: p.id, slug: p.slug, name: p.name, phone: p.phone }); onClose() }}
                         className={`shrink-0 rounded-lg px-3 py-1.5 font-semibold ${chosen ? 'bg-navy text-white' : 'border border-slate-300 hover:border-navy text-slate-800'}`}>
                         {chosen ? 'Chosen' : 'Choose'}
                       </button>

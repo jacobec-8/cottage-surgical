@@ -5,6 +5,8 @@ import { PRODUCT_FIELDS, WEBSITE_PRODUCTS, type PickupLocation, type Product } f
 import { publicSupabase } from '../../lib/publicSupabase'
 import { withLatestProduct } from '../../lib/cartRefresh'
 import { clearCheckoutDraft, forgetCheckoutKeys, forgetPendingCheckout, pendingCheckout } from '../../lib/checkoutSession'
+import { addLine, removeLine, setLineQty, setLineWay, type ItemWay, type Way } from '../../lib/cartWays'
+import { useVisitor } from './visitor/VisitorContext'
 
 type CartMode = 'rent' | 'purchase'
 export type CartItem = {
@@ -21,6 +23,10 @@ export type CartItem = {
   delivery_enabled: boolean
   same_day_pickup: boolean
   pickup_locations: PickupLocation[]
+  /** How this line is received (cart per item board); unset means delivery. */
+  way?: ItemWay
+  pickup_location_id?: string | null
+  pickup_location_name?: string | null
 }
 
 type Ctx = {
@@ -31,6 +37,10 @@ type Ctx = {
   setOpen: (o: boolean) => void
   add: (i: Omit<CartItem, 'qty'>) => void
   setQty: (id: string, mode: CartMode, qty: number) => void
+  /** One line, by lineKey: its quantity, removal, and its way. */
+  setLineQty: (key: string, qty: number) => void
+  removeLine: (key: string) => void
+  setLineWay: (key: string, way: Way) => void
   remove: (id: string, mode: CartMode) => void
   clear: () => void
   count: number
@@ -63,6 +73,9 @@ function sanitizeCart(raw: unknown): CartItem[] {
       delivery_enabled: item.delivery_enabled !== false,
       same_day_pickup: item.same_day_pickup === true,
       pickup_locations: Array.isArray(item.pickup_locations) ? item.pickup_locations : [],
+      way: item.way === 'pickup' || item.way === 'delivery' ? item.way : undefined,
+      pickup_location_id: typeof item.pickup_location_id === 'string' ? item.pickup_location_id : null,
+      pickup_location_name: typeof item.pickup_location_name === 'string' ? item.pickup_location_name : null,
       pickup_price: typeof item.pickup_price === 'number' ? item.pickup_price : item.price,
       delivery_price: typeof item.delivery_price === 'number' ? item.delivery_price : item.price,
     }))
@@ -142,18 +155,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }, () => { /* Offline: ask again next visit. */ })
   }, [hydrated])
 
+  // A line is the product, rent or buy, and its way (cartWays): the same product
+  // picked up and delivered stays two lines.
+  const { enabled: located, visitor } = useVisitor()
   const add: Ctx['add'] = (i) => {
-    setItems((cur) => {
-      const ex = cur.find((c) => c.id === i.id && c.mode === i.mode)
-      if (ex) {
-        return cur.map((c) =>
-          c.id === i.id && c.mode === i.mode ? { ...c, qty: Math.min(c.qty + 1, 20) } : c,
-        )
-      }
-      return [...cur, { ...i, qty: 1 }]
-    })
+    // An item added without a way (product grid, Goes well with) that can only be picked up
+    // goes to the visitor's pharmacy when that pharmacy offers it.
+    const mine = located && !i.way && !i.delivery_enabled ? i.pickup_locations.find((l) => l.id === visitor.pharmacy?.id) : undefined
+    const line = mine ? { ...i, way: 'pickup' as const, pickup_location_id: mine.id, pickup_location_name: mine.name } : i
+    setItems((cur) => addLine(cur, line))
     setOpen(true)
   }
+  const setLineQtyFn: Ctx['setLineQty'] = (key, qty) => setItems((cur) => setLineQty(cur, key, qty))
+  const removeLineFn: Ctx['removeLine'] = (key) => setItems((cur) => removeLine(cur, key))
+  const setLineWayFn: Ctx['setLineWay'] = (key, way) => setItems((cur) => setLineWay(cur, key, way))
   const setQty: Ctx['setQty'] = (id, mode, qty) =>
     setItems((cur) =>
       cur.map((c) => (c.id === id && c.mode === mode ? { ...c, qty: Math.min(Math.max(1, qty), 20) } : c)),
@@ -168,7 +183,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const count = items.reduce((n, c) => n + c.qty, 0)
 
   return (
-    <CartContext.Provider value={{ items, hydrated, open, setOpen, add, setQty, remove, clear, count }}>
+    <CartContext.Provider value={{ items, hydrated, open, setOpen, add, setQty, remove, clear, count, setLineQty: setLineQtyFn, removeLine: removeLineFn, setLineWay: setLineWayFn }}>
       {children}
     </CartContext.Provider>
   )

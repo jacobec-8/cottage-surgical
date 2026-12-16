@@ -20,10 +20,11 @@ type BuyBoxProps = {
   className?: string
   /** Where it comes from for this visitor (168); null keeps today's box. */
   place?: ProductPlace | null
+  onPick?: (choice: 'delivery' | 'pickup') => void
 }
 
 /** The box beside the details: price, stock, when it arrives, quantity and the buttons. */
-export default function ProductBuyBox({ p, prices, qty, setQty, onRent, onBuy, className = '', place = null }: BuyBoxProps) {
+export default function ProductBuyBox({ p, prices, qty, setQty, onRent, onBuy, className = '', place = null, onPick = () => {} }: BuyBoxProps) {
   const rent = headlineRent(p, prices)
   const sellable = prices.rentable || prices.purchasable
   const soldOut = (place?.soldOut ?? p.in_stock === false) && sellable
@@ -43,9 +44,9 @@ export default function ProductBuyBox({ p, prices, qty, setQty, onRent, onBuy, c
         ? <div className="hidden lg:flex items-baseline gap-1"><span className="text-3xl font-bold">{rent.price}</span><span className="text-slate-500">/month</span></div>
         : prices.purchasable && <div className="hidden lg:block text-3xl font-bold">{shopPrice(Number(p.sale_price))}</div>}
       {place
-        ? <PlaceChoice p={p} place={place} priceText={rent ? `${rent.price}/month` : null} />
+        ? <PlaceChoice p={p} place={place} priceText={rent ? `${rent.price}/month` : null} onPick={onPick} />
         : p.delivery_enabled && <div className="flex items-center gap-1.5 text-[15px] text-slate-700"><MapPin size={16} /> Delivering to Nassau &amp; Suffolk</div>}
-      {sellable && <div role="status" className={`text-lg font-bold ${soldOut ? 'text-red-700' : 'text-emerald-700'}`}>{soldOut ? 'Out of stock' : 'In stock'}</div>}
+      {sellable && !outOfArea && <div role="status" className={`text-lg font-bold ${soldOut ? 'text-red-700' : 'text-emerald-700'}`}>{soldOut ? 'Out of stock' : 'In stock'}</div>}
       {soldOut
         ? <p className="text-[15px] text-slate-700">{place ? <>Call {caller.name} at <b>{caller.phone}</b>.</> : 'Out of stock right now. Call us and we’ll let you know when it’s back.'}</p>
         : outOfArea

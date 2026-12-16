@@ -91,7 +91,7 @@ export default function ChooseLocation({ open, onClose }: { open: boolean; onClo
             <ul className="flex flex-col gap-2">
               {pickups.map((p) => (
                 <li key={p.id}>
-                  <button type="button" onClick={() => { choosePharmacy({ id: p.id, slug: p.slug, name: p.name, phone: p.phone }, 'pickup'); close() }}
+                  <button type="button" onClick={() => { choosePharmacy({ id: p.id, slug: p.slug, name: p.name, phone: p.phone }); close() }}
                     className="w-full flex justify-between gap-3 text-left text-sm border border-slate-200 hover:border-navy rounded-lg px-3 py-2">
                     <span><b className="text-navy">{p.name}</b> · {p.city}</span>
                     <span className="text-slate-500 tabular-nums whitespace-nowrap">{distanceText(p.distance_mi)}</span>
